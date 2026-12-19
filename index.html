@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read App — түрікше оқу</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f6f6b">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Read App">
+<meta name="claude:search" content="A calm e-reader for learning Turkish from a book you load yourself as a PDF. Tap any word to see its Kazakh translation, its meaning in the sentence and how its suffixes break down; translate whole paragraphs or selected phrases. Saved words go to a personal vocabulary with spaced-repetition flashcards. Paper, sage and night reading themes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f4f1ea;--card:#fbf9f4;--ink:#2b2d2c;--soft:#6c6f6a;--line:#e2ddd1;--acc:#1f6f6b;--accSoft:#d8ebe7;--mark:#e3b55b;--fs:19px;--read:'Literata',Georgia,serif;--ui:'Inter',system-ui,sans-serif}
+:root{--pos:#2f7a4d;--neg:#b0524a;--adj:#9a6512;--verb:#3d62a3;--neu:#4b6270}
+:root[data-rt=sage]{--pos:#27693f;--neg:#a54b43;--adj:#8d5c10;--verb:#36598f;--neu:#46595f;--bg:#e8eee4;--card:#f3f6f0;--ink:#25302a;--soft:#5d6b61;--line:#d3ddd0;--acc:#2d6a4f;--accSoft:#d4e7da;--mark:#c9962e}
+:root[data-rt=night]{--pos:#86cf9e;--neg:#e79d92;--adj:#e2b66c;--verb:#94b4ea;--neu:#aebfc8;color-scheme:dark;--bg:#181c1e;--card:#22282a;--ink:#d3d6cf;--soft:#8d958f;--line:#323a3c;--acc:#7cc4b8;--accSoft:#253b38;--mark:#c79a4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--ui);overflow-x:clip;transition:background .3s,color .3s}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:10px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.bar{max-width:1240px;margin:auto;display:flex;align-items:center;gap:6px;padding:6px 12px;min-height:56px}
+.ib{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;padding:0 10px;color:var(--soft)}
+.ib:hover{background:var(--accSoft);color:var(--ink)}
+.chap{flex:1;text-align:start;padding:0 6px;line-height:1.25}
+.chap div{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.chap small{display:block;font-size:12px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:560px){.chap .pct{display:none}}
+#bmBtn.on{color:var(--mark)}#bmBtn.on svg{fill:var(--mark)}
+.tabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px}
+.tabs button{height:38px;padding:0 12px;font-size:14px;font-weight:500;color:var(--soft);display:flex;align-items:center;gap:6px}
+.tabs button[aria-selected=true]{background:var(--acc);color:var(--bg)}
+.tabs b{font-size:11px;background:var(--mark);color:#1b1b1b;border-radius:9px;padding:0 6px;line-height:18px}
+.prog{height:3px;background:var(--line)}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+@media(max-width:560px){.tabs span{display:none}.tabs button{padding:0 10px}.chap{font-size:14px}}
+</style>
+<header>
+  <div class="bar">
+    <button class="ib" id="tocBtn" aria-label="Мазмұны"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <div class="chap"><div id="chapName">Read App</div><small id="pageInfo"></small></div>
+    <button class="ib" id="bmBtn" aria-label="Бетбелгі қою" hidden><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="read" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg><span>Оқу</span></button>
+      <button role="tab" data-tab="vocab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Сөздігім</span></button>
+      <button role="tab" data-tab="learn" aria-selected="false"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="14" height="13" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v11"/></svg><span>Жаттау</span><b id="dueBadge" hidden>0</b></button>
+    </nav>
+    <button class="ib" id="setBtn" aria-label="Көрініс баптаулары"><svg viewBox="0 0 24 24"><path d="M4 19 9 5l5 14M6 14h6M15 19l3-8 3 8M16 16.5h4"/></svg></button>
+  </div>
+  <div class="prog"><i id="progBar"></i></div>
+</header>
+
+<style>
+.pop{position:fixed;z-index:40;top:64px;right:12px;width:min(320px,calc(100vw - 24px));background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 18px 40px rgba(0,0,0,.18)}
+.pop h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--soft)}
+.themes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.themes button{height:64px;border:2px solid var(--line);display:flex;align-items:end;padding:8px;font-size:13px;font-weight:600}
+.themes button[aria-pressed=true]{border-color:var(--acc)}
+.t-paper{background:#f4f1ea;color:#2b2d2c}.t-sage{background:#e8eee4;color:#25302a}.t-night{background:#181c1e;color:#d3d6cf}
+.row{display:flex;align-items:center;gap:10px}
+.row input[type=range]{flex:1;accent-color:var(--acc);height:44px}
+.sw{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:15px}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.pop .link{color:var(--soft);font-size:13px;text-decoration:underline;padding:8px 0;margin-top:6px}
+</style>
+<div class="pop" id="setPop" hidden>
+  <h3>Түс</h3>
+  <div class="themes">
+    <button class="t-paper" data-rt="paper">Қағаз</button>
+    <button class="t-sage" data-rt="sage">Жасыл</button>
+    <button class="t-night" data-rt="night">Түн</button>
+  </div>
+  <h3>Әріп өлшемі</h3>
+  <div class="row"><span style="font-size:14px">A</span><input type="range" id="fsRange" min="16" max="26" step="1" value="19" aria-label="Әріп өлшемі"><span style="font-size:22px">A</span></div>
+  <label class="sw">Сақталған сөздерді белгілеу <input type="checkbox" id="markSaved" checked></label>
+  <label class="sw">Білмейтін сөздердің астын сызу <input type="checkbox" id="markUnk" checked></label>
+  <label class="sw">Бет соңында тест <input type="checkbox" id="quizOn" checked></label>
+  <label class="sw" hidden>Беттерді алдын ала аудару <input type="checkbox" id="preOn"></label>
+  <h3 style="margin-top:12px">Резервтік көшірме</h3>
+  <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" id="bkOut">Көшірмені сақтау</button><label class="btn" style="cursor:pointer">Көшірмені ашу<input type="file" id="bkIn" accept="application/json,.json" hidden></label></div>
+  <p class="gtn" id="bkMsg">Сөздеріңіз, бетбелгілер мен оқыған жеріңіз осы құрылғыда сақталады. Басқа телефонға көшіру үшін көшірмені сақтап, сол жақта ашыңыз.</p>
+  <label class="sw">Аудармаларды бірден көрсету <input type="checkbox" id="showTr" checked></label>
+  <button class="link" id="reloadBook">Кітапты қайта жүктеу</button>
+</div>
+
+<style>
+.drawer{position:fixed;z-index:45;inset:0 auto 0 0;width:min(360px,88vw);background:var(--card);border-right:1px solid var(--line);overflow:auto;padding:16px 8px 32px;transform:translateX(-102%);transition:transform .25s}
+.drawer.open{transform:none}
+.scrim{position:fixed;inset:0;z-index:44;background:rgba(0,0,0,.28)}
+.drawer h2{font:600 13px var(--ui);color:var(--soft);margin:18px 12px 8px}
+.goto{display:flex;align-items:center;gap:8px;margin:4px 12px 4px}.goto label{font-weight:600;font-size:14px;flex:none}
+.goto input{flex:1;height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:0 12px;font:16px var(--ui);width:60px}
+.bml{list-style:none;margin:0;padding:0}
+.bml li{display:flex;align-items:stretch}
+.bml li>button:first-child{flex:1;text-align:start;padding:8px 12px;min-height:44px;display:block}
+.bml li>button:first-child:hover{background:var(--accSoft)}
+.bml b{font-size:14px;color:var(--acc)}.bml span{display:block;font:14px/1.35 var(--read);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bml small{font-size:12px;color:var(--soft);margin-inline-start:6px}
+.bml .x{width:44px;color:var(--soft)}.bml .none{color:var(--soft);font-size:14px;padding:4px 12px}
+.drawer ol{list-style:none;margin:0;padding:0}
+.drawer li button{width:100%;text-align:start;display:grid;grid-template-columns:28px 1fr;gap:4px 8px;padding:10px 12px;min-height:44px}
+.drawer li button:hover{background:var(--accSoft)}
+.drawer li button[aria-current=true]{background:var(--accSoft)}
+.drawer .n{color:var(--soft);font-size:13px;padding-top:2px}
+.drawer .tt{font:500 15px/1.35 var(--read)}
+.drawer .mini{grid-column:2;height:3px;background:var(--line);border-radius:2px}.drawer .mini i{display:block;height:100%;background:var(--acc);border-radius:2px}
+</style>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Мазмұны">
+  <form class="goto" id="gotoForm"><label for="gotoIn">Бетке өту</label><input id="gotoIn" type="number" inputmode="numeric" min="7" max="152" placeholder="мыс. 42"><button class="btn pri">Өту</button></form>
+  <h2>Бетбелгілер</h2><ul class="bml" id="bmList"></ul>
+  <h2>Мазмұны</h2><ol id="tocList"></ol>
+</aside>
+
+<style>
+main{max-width:1240px;margin:auto;padding:0 16px 120px}
+.import{max-width:560px;margin:0 auto;min-height:calc(100vh - 200px);display:flex;flex-direction:column;justify-content:center;text-align:center}
+.cover{width:150px;height:210px;margin:0 auto 24px;border-radius:6px 12px 12px 6px;background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc) 55%,#000));color:#f4f1ea;display:flex;flex-direction:column;justify-content:space-between;padding:18px 14px;text-align:start;box-shadow:inset 8px 0 0 rgba(0,0,0,.18),0 18px 40px rgba(0,0,0,.18);font:600 15px/1.25 var(--read)}
+.cover small{font:400 11px var(--ui);opacity:.8}
+.import h1{font:600 clamp(28px,5vw,40px)/1.1 var(--read);margin:0 0 12px}
+.import p{color:var(--soft);margin:0 0 24px}
+.drop{display:block;border:2px dashed transparent;border-radius:18px;padding:28px 16px;cursor:pointer}
+.drop.over{border-color:var(--acc);background:var(--accSoft)}
+.drop strong{display:inline-flex;align-items:center;gap:10px;background:var(--acc);color:var(--bg);padding:16px 30px;border-radius:14px;font-weight:600;font-size:18px;box-shadow:0 8px 20px color-mix(in srgb,var(--acc) 30%,transparent)}
+.onb{color:var(--ink)!important;font-size:16px}
+.steps{list-style:none;padding:0;margin:0 0 20px;display:grid;gap:8px;text-align:start}
+.steps li{display:flex;gap:12px;align-items:center;font-size:15px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.steps b{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:var(--bg);display:grid;place-items:center;font-size:13px}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop span{display:block;margin-top:10px;font-size:13px;color:var(--soft)}
+.ldg{margin-top:20px;font-size:14px;color:var(--soft)}.ldg .prog{border-radius:3px;margin-top:8px}
+.hint{margin:28px 0 0;padding:0;list-style:none;display:grid;gap:10px;text-align:start}
+.hint li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.hint b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--accSoft);color:var(--acc);display:grid;place-items:center;font-size:13px}
+</style>
+<main>
+<section class="import" id="importView" hidden>
+  <p class="banner" id="oldNote" hidden>Кітапты беттерге бөліп көрсету үшін PDF файлды тағы бір рет таңдаңыз. Сақталған сөздеріңіз бен аудармаларыңыз орнында қалады.</p>
+  <label class="drop" id="drop">
+    <input type="file" id="fileIn" accept="application/pdf,.pdf">
+    <strong><svg viewBox="0 0 24 24"><path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/></svg>Кітапты ашу</strong>
+  </label>
+  <div class="ldg" id="ldg" hidden><span id="ldgTxt">Оқылып жатыр…</span><div class="prog"><i id="ldgBar"></i></div><small id="ldgErr" style="display:block;margin-top:8px;font-size:12px;opacity:.75;overflow-wrap:anywhere"></small></div>
+</section>
+
+<style>
+.reader{max-width:720px;margin:0 auto;padding-top:20px}
+.txt{background:var(--card);border:1px solid var(--line);border-radius:6px 14px 14px 6px;box-shadow:inset 6px 0 10px -8px rgba(0,0,0,.18),0 10px 30px rgba(0,0,0,.06);padding:clamp(18px,5vw,48px) clamp(18px,6vw,56px) clamp(24px,5vw,48px);min-height:calc(100vh - 190px)}
+.txt.turn{animation:turn .28s ease}
+@keyframes turn{from{opacity:.2;transform:translateX(8px)}}
+.rh{display:flex;justify-content:space-between;gap:12px;font:500 12px var(--ui);color:var(--soft);border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:22px}
+.rh span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.txt h1{font:600 clamp(26px,5vw,38px)/1.1 var(--read);margin:18px 0 6px;letter-spacing:-.01em}
+.txt h1.ct .w{border-radius:6px}
+.ctk{font:500 17px/1.35 var(--ui);color:var(--acc);margin:-2px 0 8px}
+.ttk{display:block;font:13px/1.3 var(--ui);color:var(--soft);margin-top:2px}
+.txt .meta{color:var(--soft);font-size:13px;margin-bottom:26px}
+.txt p{font:var(--fs)/1.75 var(--read);margin:0 0 .9em;text-indent:1.4em;hyphens:manual}
+.txt p.cont{text-indent:0}
+.goon{color:var(--soft);font:13px var(--ui);margin-inline-start:4px}
+.pnav{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px}
+.pnav button{display:inline-flex;align-items:center;gap:6px;height:48px;padding:0 16px;border:1px solid var(--line);background:var(--card);font-weight:500;font-size:15px}
+.pnav button:disabled{opacity:.35;cursor:default}
+.pnum{font:600 18px var(--read);color:var(--soft)}
+.pnum::before,.pnum::after{content:"— "}.pnum::after{content:" —"}
+.w{cursor:pointer;border-radius:4px;transition:background .15s}
+.w:hover{background:var(--accSoft)}
+.w.on{background:var(--acc);color:var(--bg)}
+.mark .w.sv{box-shadow:inset 0 -2px 0 var(--mark)}
+.hl .w.uk:not(.sv){text-decoration:underline dotted color-mix(in srgb,var(--soft) 38%,transparent);text-underline-offset:5px;text-decoration-thickness:1px}
+.rh .uk{color:var(--acc);font-weight:600}
+.pt{display:inline-flex;align-items:center;vertical-align:middle;margin-inline-start:6px;height:26px;padding:0 9px;font:600 12px var(--ui);color:var(--acc);border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);border-radius:13px;position:relative}
+.pt::after{content:"";position:absolute;inset:-9px -4px}
+.pt:hover{background:var(--accSoft)}
+.trb{font:15px/1.6 var(--ui);background:var(--card);border-inline-start:3px solid var(--acc);border-radius:4px 12px 12px 4px;padding:12px 16px;margin:-.4em 0 1.4em;color:var(--ink)}
+.trb .h{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--soft);margin-bottom:4px}
+.trb .h button{height:32px;padding:0 8px;font-size:12px;color:var(--soft)}
+.trb p{margin:0 0 .4em;font:15px/1.6 var(--ui)}
+.so .reader{margin-inline-start:0}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:20px}
+.nav button{flex:1;min-height:64px;text-align:start;padding:10px 14px;border:1px solid var(--line);background:var(--card)}
+.nav button:last-child{text-align:end}
+.nav small{display:block;color:var(--soft);font-size:12px}
+.nav span{font:500 16px/1.3 var(--read)}
+.pg{display:inline-block;font:600 11px/1 var(--ui);color:var(--soft);border:1px solid var(--line);border-radius:6px;padding:3px 5px;margin:0 4px;vertical-align:2px;user-select:none}
+.pgh{display:flex;align-items:center;gap:10px;font:600 12px var(--ui);color:var(--soft);margin:0 0 1em}.pgh::after{content:"";flex:1;height:1px;background:var(--line)}
+.banner{background:var(--accSoft);border-radius:12px;padding:12px 14px;font-size:14px;margin:0 0 20px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toast{white-space:nowrap;position:fixed;z-index:60;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:20px;font-size:14px;font-weight:500;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.fsel{position:absolute;z-index:30;display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;background:var(--ink);color:var(--bg);font-weight:600;font-size:14px;border-radius:20px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+</style>
+<section class="reader" id="readView" hidden>
+  <article class="txt mark" id="txt"></article>
+  <nav class="pnav" aria-label="Беттер"><button id="pPrev"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>Алдыңғы</button><span class="pnum" id="pNum"></span><button id="pNext">Келесі<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></nav>
+</section>
+<button class="fsel" id="selBtn" hidden><svg viewBox="0 0 24 24" style="width:16px;height:16px"><path d="M4 5h9M8.5 3v2M6 5c1 4 4 7 7 8M11 5c-1 4-4 7-7 8M13 21l4-10 4 10M14.5 18h5"/></svg>Тіркесті аудару</button>
+
+<style>
+.page{max-width:860px;margin:0 auto;padding-top:28px}
+.page h1{font:600 clamp(26px,4.5vw,38px)/1.1 var(--read);margin:8px 0 18px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:20px}
+.stats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.stats b{display:block;font:600 28px/1.1 var(--read);color:var(--acc)}
+.stats span{font-size:13px;color:var(--soft)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tools input,.tools select{height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:0 12px;font:16px var(--ui)}
+.tools input{flex:1 1 200px}
+.btn{height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);font-weight:500;display:inline-flex;align-items:center;gap:8px}
+.btn.pri{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+.vl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.vl li button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:12px;align-items:center;text-align:start;padding:12px 6px;border-bottom:1px solid var(--line);border-radius:0;min-height:56px}
+.vl li button:hover{background:var(--accSoft)}
+.vl .tw{font:600 17px var(--read)}.vl .tw small{display:block;font:400 12px var(--ui);color:var(--soft)}
+.vl .kk{font-size:15px}
+.dots{display:flex;gap:3px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--line)}.dots i.f{background:var(--acc)}
+.empty{text-align:center;color:var(--soft);padding:40px 12px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:4px}
+.seg button{height:38px;padding:0 14px;font-size:14px;font-weight:500;color:var(--soft)}
+.seg button[aria-selected=true]{background:var(--acc);color:var(--bg)}
+.lead{color:var(--soft);margin:-6px 0 14px;font-size:15px}
+.cover2{margin:0 0 18px}.cbar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}.cbar i{display:block;height:100%;width:0;background:var(--pos);border-radius:6px;transition:width .4s}
+.clab{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);margin-top:6px}.clab span:first-child{font-weight:600;color:var(--ink)}
+.fmsg{font-size:14px;color:var(--soft);margin:0 0 10px}
+.fl{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.fl li{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1.1fr) auto auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0;min-height:52px}
+.fl .rk{font-size:12px;color:var(--soft);text-align:end}
+.fl .fw{font:600 16px var(--read);cursor:pointer}.fl .fw small{display:block;font:400 12px var(--ui);color:var(--soft)}
+.fl .fk{font-size:14.5px}.fl .fk.none{color:var(--soft)}
+.fl .kn{height:36px;padding:0 10px;font-size:13px;border:1px solid var(--line);border-radius:10px;color:var(--soft)}
+.fl .kn[aria-pressed=true]{background:color-mix(in srgb,var(--pos) 15%,transparent);border-color:color-mix(in srgb,var(--pos) 45%,transparent);color:var(--pos)}
+.fl .st{min-width:40px;height:40px;color:var(--soft)}.fl .st.on{color:var(--mark)}.fl .st.on svg{fill:var(--mark)}
+.fl li.known .fw,.fl li.known .fk{opacity:.55}
+@media(max-width:560px){.fl li{grid-template-columns:28px minmax(0,1fr) auto auto;}.fl .fk{grid-column:2;grid-row:2;margin-top:-6px;padding-bottom:6px}}
+</style>
+<section class="page" id="vocabView" hidden>
+  <div class="seg" role="tablist"><button id="segMine" aria-selected="true">Менің сөздерім</button><button id="segFreq" aria-selected="false">Жиі сөздер</button></div>
+  <div id="mineBox">
+  <h1>Сөздігім</h1>
+  <div class="stats"><div><b id="sTotal">0</b><span>сақталған</span></div><div><b id="sDue">0</b><span>бүгін қайталау</span></div><div><b id="sKnown">0</b><span>жатталды</span></div></div>
+  <div class="tools">
+    <input id="vSearch" type="search" placeholder="Іздеу: түрікше не қазақша" aria-label="Сөздіктен іздеу">
+    <select id="vFilter" aria-label="Сүзгі"><option value="">Бәрі</option><option>күнделікті</option><option>кітаби</option><option>көне осман</option><option>діни термин</option><option>тіркес</option></select>
+    <button class="btn" id="copyTsv"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Anki үшін көшіру</button>
+  </div>
+  <ul class="vl" id="vList"></ul>
+  </div>
+  <div id="freqBox" hidden>
+    <h1>Кітаптағы жиі сөздер</h1>
+    <p class="lead" id="fLead"></p>
+    <div class="cover2"><div class="cbar"><i id="fKnownBar"></i></div><div class="clab"><span id="fKnownTxt"></span><span>мәтінді түсіну</span></div></div>
+    <div class="tools">
+      <input id="fSearch" type="search" placeholder="Сөзді іздеу" aria-label="Жиі сөздерден іздеу">
+      <label class="sw" style="gap:8px;min-height:44px">Білетіндерімді жасыру <input type="checkbox" id="fHide" checked></label>
+    </div>
+    <div class="tools">
+      <button class="btn" id="fTr" hidden>Келесі 25 сөзді аудару</button>
+      <button class="btn pri" id="fAdd">Білмейтін 20 сөзді жаттауға қосу</button>
+    </div>
+    <form class="tools" id="fBulk"><label for="fMin" style="align-self:center;font-size:14px">Кітапта</label><input id="fMin" type="number" min="2" value="50" style="flex:0 0 84px" aria-label="Неше реттен көп"><span style="align-self:center;font-size:14px">реттен көп кездесетін сөздердің бәрін</span><button class="btn">«білемін» деп белгілеу</button></form>
+    <p class="fmsg" id="fMsg" hidden></p>
+    <ol class="fl" id="fList"></ol>
+    <button class="btn" id="fMore" style="width:100%;justify-content:center;margin-top:12px" hidden>Тағы көрсету</button>
+  </div>
+</section>
+
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:clamp(20px,5vw,40px);min-height:340px;display:flex;flex-direction:column;gap:14px;box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.card .cw{font:600 clamp(32px,7vw,52px)/1.05 var(--read);text-align:center;margin-top:12px}
+.card .cl{text-align:center;color:var(--soft);font-size:14px}
+.card .cs{font:17px/1.65 var(--read);color:var(--soft);text-align:center;max-width:600px;margin:0 auto}
+.card .cs mark{background:none;color:var(--ink);box-shadow:inset 0 -2px 0 var(--mark)}
+.card .ans{border-top:1px dashed var(--line);padding-top:16px;text-align:center}
+.card .ans .k{font:600 26px/1.25 var(--ui);color:var(--acc)}
+.card .ans .c{margin-top:6px;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+.chips span{font-size:13px;border:1px solid var(--line);border-radius:8px;padding:3px 8px;background:var(--bg)}
+.chips span b{font:600 14px var(--read)}
+.acts{display:flex;gap:10px;margin-top:auto;padding-top:12px}
+.acts .btn{flex:1;height:56px;justify-content:center;font-size:16px}
+.acts .no{border-color:#c46a5a;color:#c46a5a}
+.learnTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;color:var(--soft);font-size:14px}
+</style>
+<section class="page" id="learnView" hidden>
+  <h1>Жаттау</h1>
+  <div class="learnTop"><span id="lInfo"></span><label class="sw" style="gap:8px;min-height:0">Кері бағыт (қаз → түр) <input type="checkbox" id="rev"></label></div>
+  <div id="lCard"></div>
+</section>
+</main>
+
+<style>
+.sheet{position:fixed;z-index:50;left:0;right:0;bottom:0;max-height:min(48vh,420px);overflow:auto;overscroll-behavior:contain;background:var(--card);border-top:1px solid var(--line);border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.16);padding:6px 16px calc(14px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .22s ease;font-size:15px}
+.sheet.open{transform:none}
+.sheet .grip{width:36px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 4px}
+@media(max-width:999px){.so .reader{margin-inline-start:auto}}
+@media(min-width:1000px){.sheet{left:auto;right:20px;bottom:auto;top:84px;width:380px;max-height:calc(100vh - 104px);border-radius:20px;border:1px solid var(--line);transform:translateX(calc(100% + 40px))}.sheet .grip{display:none}}
+.sh{display:flex;align-items:center;gap:4px}
+.sh .wd{flex:1;font:600 21px/1.2 var(--read);overflow-wrap:anywhere}
+.sh .ib{min-width:40px;height:40px;padding:0 8px}
+.sh .ib{color:var(--soft)}
+.sh .ib.on{color:var(--mark)}.sh .ib.on svg{fill:var(--mark)}
+.lem{color:var(--soft);font-size:13px;margin:2px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tag{font-size:12px;font-weight:600;border-radius:7px;padding:2px 8px;background:var(--accSoft);color:var(--acc)}
+.tag.old{background:color-mix(in srgb,var(--mark) 22%,transparent);color:color-mix(in srgb,var(--mark) 70%,var(--ink))}
+.kkx{font:600 19px/1.3 var(--ui);color:var(--acc);margin:2px 0 2px}
+.k-pos{--kc:var(--pos)}.k-neg{--kc:var(--neg)}.k-adj{--kc:var(--adj)}.k-verb{--kc:var(--verb)}.k-neu{--kc:var(--neu)}
+.kkx[class*=k-],.vl .kk[class*=k-],.card .ans .k[class*=k-]{color:var(--kc)}
+.tag[class*=k-]{color:var(--kc);background:color-mix(in srgb,var(--kc) 13%,transparent)}
+.sheet[data-k]{border-top:3px solid color-mix(in srgb,var(--kc,var(--line)) 70%,transparent)}
+.sheet[data-k=pos]{--kc:var(--pos)}.sheet[data-k=neg]{--kc:var(--neg)}.sheet[data-k=adj]{--kc:var(--adj)}.sheet[data-k=verb]{--kc:var(--verb)}.sheet[data-k=neu]{--kc:var(--neu)}
+.phr{margin-top:8px;background:var(--bg);border-radius:10px;padding:8px 10px;border-inline-start:3px solid color-mix(in srgb,var(--kc,var(--acc)) 60%,transparent)}
+.ptr{font:15px/1.45 var(--read)}.ptr mark{background:none;color:inherit;font-weight:600}
+.pkk{font-size:14.5px;line-height:1.45;margin-top:2px;color:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--soft);margin:-4px 0 14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:50%;background:var(--kc)}
+.ctx{font-size:14px;color:var(--soft);line-height:1.45}
+.more{display:flex;gap:8px;margin-top:10px}.more .btn{height:38px;font-size:13px;padding:0 12px}
+.det{border-top:1px solid var(--line);margin-top:10px}
+.blk{margin:10px 0 0}
+.blk h4{margin:0 0 6px;font-size:12px;font-weight:600;color:var(--soft);letter-spacing:.01em}
+.parts{display:flex;flex-wrap:wrap;gap:6px}
+.parts span{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:3px 8px;font-size:13px}
+.parts b{font:600 14px var(--read);margin-inline-end:5px}
+.snt{font:15px/1.55 var(--read);background:var(--bg);border-radius:10px;padding:8px 10px}
+.snt mark{background:none;color:inherit;box-shadow:inset 0 -2px 0 var(--mark)}
+.sntr{margin-top:6px;font-size:14px;line-height:1.55}
+.sk{height:14px;border-radius:7px;background:linear-gradient(90deg,var(--line),var(--bg),var(--line));background-size:200% 100%;animation:sk 1.2s infinite;margin:8px 0}
+@keyframes sk{to{background-position:-200% 0}}
+.err{color:#c46a5a;font-size:14px}
+.gtn{font-size:12px;color:var(--soft);margin:8px 0 0}
+.sbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.sbtns .btn{height:40px;font-size:14px}
+</style>
+<div class="toast" id="toast" hidden></div>
+<style>
+.qz{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:16px}
+.qc{width:min(440px,100%);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.qh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft)}
+.qd{display:flex;gap:4px;margin:10px 0 16px}.qd i{flex:1;height:4px;border-radius:2px;background:var(--line)}.qd i.ok{background:var(--pos)}.qd i.no{background:var(--neg)}.qd i.cur{background:var(--acc)}
+.qw{font:600 30px/1.15 var(--read);text-align:center;margin:6px 0 4px;overflow-wrap:anywhere}
+.qp{text-align:center;color:var(--soft);font:15px/1.4 var(--read);margin-bottom:16px}
+.qo{display:grid;gap:8px}
+.qo button{min-height:50px;border:1px solid var(--line);background:var(--bg);text-align:start;padding:10px 14px;font-size:16px}
+.qo button.ok{border-color:var(--pos);background:color-mix(in srgb,var(--pos) 14%,var(--bg))}
+.qo button.no{border-color:var(--neg);background:color-mix(in srgb,var(--neg) 14%,var(--bg))}
+.qf{display:flex;gap:8px;margin-top:14px}.qf .btn{flex:1;justify-content:center;height:48px}
+.qr{text-align:center;font:600 40px var(--read);color:var(--acc);margin:6px 0}
+</style>
+<div class="qz" id="quiz" hidden role="dialog" aria-label="Бет тесті"><div class="qc" id="qc"></div></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Сөз аудармасы"><div class="grip"></div><div id="sheetBody"></div></div>
+
+<script src="parse.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const el = (t, cls, txt) => { const e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const low = s => s.toLocaleLowerCase('tr');
+const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; } return h.toString(36); };
+const today = () => { const d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const addDays = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); };
+const LS = { get(k) { try { return JSON.parse(localStorage.getItem('tro:' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('tro:' + k, JSON.stringify(v)); } catch {} } };
+const icon = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+const IC = { spk: '<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>', star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>' };
+
+/* ---------- storage: cloud (private per person) with local fallback ---------- */
+/* Standalone build: no Claude account, everything is stored on this device. */
+let DB = null, UID = null, SAMPLE = null, TTS = null;
+function makeTTS() {
+  if (!('speechSynthesis' in self)) return null;
+  return {
+    speak(text, o = {}) {
+      return new Promise((res, rej) => {
+        try {
+          speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text); u.lang = 'tr-TR'; u.rate = 0.95;
+          const v = speechSynthesis.getVoices().find(x => /^tr/i.test(x.lang)); if (v) u.voice = v;
+          u.onend = res; u.onerror = e => rej({ code: 'error' }); speechSynthesis.speak(u);
+        } catch (e) { rej({ code: 'error' }); }
+      });
+    },
+    stop() { try { speechSynthesis.cancel(); } catch {} }
+  };
+}
+const cloudReady = (async () => { TTS = makeTTS(); })();
+const gtUrl = t => 'https://translate.google.com/?sl=tr&tl=kk&op=translate&text=' + encodeURIComponent(t);
+const openGT = t => { const a = document.createElement('a'); a.href = gtUrl(t); a.target = '_blank'; a.rel = 'noopener'; document.body.append(a); a.click(); a.remove(); };
+const path = (col, id) => 'data/users/' + UID + '/lists/' + col + (id ? '/' + id : '');
+const local = col => LS.get('col:' + col) || {};
+async function cGet(col, id) {
+  const l = local(col)[id]; if (l != null) return l;
+  await cloudReady;
+  if (DB) { try { const s = await DB.doc(path(col, id)).get(); if (s.exists) { const v = s.data(); const m = local(col); m[id] = v; LS.set('col:' + col, m); return v; } } catch {} }
+  return null;
+}
+async function cSet(col, id, v, localToo = true) {
+  if (localToo) { const m = local(col); m[id] = v; LS.set('col:' + col, m); }
+  await cloudReady;
+  if (DB) { try { await DB.doc(path(col, id)).set(v); } catch {} }
+}
+async function cDel(col, id) {
+  const m = local(col); delete m[id]; LS.set('col:' + col, m);
+  await cloudReady;
+  if (DB) { try { await DB.doc(path(col, id)).delete(); } catch {} }
+}
+async function cList(col) {
+  await cloudReady;
+  if (DB) { try { const q = await DB.collection(path(col)).get(); if (!q.metadata?.fromCache || q.docs.length) return q.docs.map(d => d.data()); } catch {} }
+  return Object.values(local(col));
+}
+
+/* book text: this device (IndexedDB) + the person's private cloud copy */
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('tro-book', 1); r.onupgradeneeded = () => r.result.createObjectStore('b'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbGet(k) { try { const d = await idb(); return await new Promise(r => { const q = d.transaction('b').objectStore('b').get(k); q.onsuccess = () => r(q.result ?? null); q.onerror = () => r(null); }); } catch { return null; } }
+async function idbSet(k, v) { try { const d = await idb(); d.transaction('b', 'readwrite').objectStore('b').put(v, k); } catch {} }
+async function saveBook(ch) {
+  await idbSet('chapters', ch);
+  await cloudReady;
+  if (DB) { try { await DB.doc(path('book', 'meta')).set({ n: ch.length, at: Date.now() }); for (let i = 0; i < ch.length; i++) await DB.doc(path('book', 'c' + i)).set({ i, title: ch[i].title, pg: ch[i].pg, paras: ch[i].paras }); } catch {} }
+}
+async function loadBook() {
+  const loc = await idbGet('chapters');
+  if (hasPages(loc)) return loc;
+  await cloudReady;
+  if (DB) {
+    try {
+      const m = await DB.doc(path('book', 'meta')).get();
+      if (m.exists) { const n = m.data().n, out = []; for (let i = 0; i < n; i++) { const s = await DB.doc(path('book', 'c' + i)).get(); if (!s.exists) return null; out.push({ title: s.data().title, pg: s.data().pg, paras: s.data().paras }); } await idbSet('chapters', out); return out; }
+    } catch {}
+  }
+  return null;
+}
+
+/* ---------- state ---------- */
+let BOOK = null, CI = 0, TAB = 'read', VOCAB = new Map(), BMS = new Map(), STATE = { pg: 0, frac: 0, at: 0, seen: [] }, MAXPG = 151, MINPG = 7, PAGES = new Map(), PGLIST = [];
+const P = p => typeof p === 'string' ? { t: p } : p;
+const paraT = (ci, pi) => P(BOOK[ci].paras[pi]).t;
+const prefs = Object.assign({ rt: 'paper', fs: 19, mark: true, showTr: true, det: false, unk: true, quiz: true, pre: true }, LS.get('prefs') || {});
+const savePrefs = () => LS.set('prefs', prefs);
+function applyPrefs() {
+  document.documentElement.dataset.rt = prefs.rt;
+  document.documentElement.style.setProperty('--fs', prefs.fs + 'px');
+  $('fsRange').value = prefs.fs; $('markSaved').checked = prefs.mark; $('showTr').checked = prefs.showTr;
+  $('txt').classList.toggle('mark', prefs.mark); $('txt').classList.toggle('hl', prefs.unk);
+  $('markUnk').checked = prefs.unk; $('preOn').checked = prefs.pre; $('quizOn').checked = prefs.quiz;
+  document.querySelectorAll('.themes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.rt === prefs.rt));
+}
+
+/* ---------- tokenising ---------- */
+const WORD = /[A-Za-zÇĞİÖŞÜçğıöşüâîûÂÎÛ]+(?:[’'][A-Za-zÇĞİÖŞÜçğıöşüâîû]+)?/g;
+function paraHTML(t, br = []) {
+  let out = '', last = 0, k = 0;
+  const pgMark = n => `<span class="pg" data-pg="${n}">${n}-бет</span> `;
+  for (const m of t.matchAll(WORD)) {
+    let gap = esc(t.slice(last, m.index));
+    while (k < br.length && br[k][0] <= m.index) gap += pgMark(br[k++][1]);
+    out += gap + `<span class="w" data-o="${m.index}">${esc(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  out += esc(t.slice(last));
+  while (k < br.length) out += ' ' + pgMark(br[k++][1]);
+  return out;
+}
+function sentenceAt(t, o) {
+  const re = /[^.!?…]+(?:[.!?…]+[”"’)]*|$)/g; let m;
+  while ((m = re.exec(t))) { if (o >= m.index && o < m.index + m[0].length) return { s: m[0].trim(), start: m.index + (m[0].length - m[0].trimStart().length) }; if (!m[0]) break; }
+  return { s: t, start: 0 };
+}
+
+/* ---------- views ---------- */
+function setTab(t, noScroll) {
+  TAB = t;
+  document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  $('readView').hidden = t !== 'read' || !BOOK; $('vocabView').hidden = t !== 'vocab'; $('learnView').hidden = t !== 'learn';
+  $('importView').hidden = t !== 'read' || !!BOOK;
+  closeSheet();
+  if (t === 'vocab') { renderVocab(); if (!$('freqBox').hidden) renderFreq(); }
+  if (t === 'learn') startLearn();
+  $('bmBtn').hidden = t !== 'read' || !BOOK;
+  if (t !== 'read') { window.scrollTo(0, 0); return; }
+  if (BOOK && !noScroll) restoreFrac(STATE.frac);
+}
+function renderToc() {
+  renderBms();
+  $('tocList').innerHTML = BOOK.map((c, i) => {
+    const a = c.pg, z = (BOOK[i + 1]?.pg ?? MAXPG + 1) - 1, seen = new Set(STATE.seen);
+    let k = 0; for (let n = a; n <= z; n++) if (seen.has(n)) k++;
+    const pct = Math.round(100 * k / Math.max(1, z - a + 1));
+    return `<li><button data-ci="${i}" aria-current="${i === CI}"><span class="n">${i === 0 ? '·' : i}</span><span class="tt">${esc(c.title)}${TT.get(c.title) ? `<small class="ttk">${esc(TT.get(c.title))}</small>` : ''}</span><span class="mini"><i style="width:${pct}%"></i></span></button></li>`;
+  }).join('');
+}
+/* the book split into its printed pages */
+function buildPages() {
+  PAGES = new Map();
+  BOOK.forEach((c, ci) => c.paras.forEach((raw, pi) => {
+    const p = P(raw), bounds = [[0, p.pg], ...(p.br || [])];
+    bounds.forEach(([s0, n], k) => {
+      const e = k + 1 < bounds.length ? bounds[k + 1][0] : p.t.length;
+      if (!PAGES.has(n)) PAGES.set(n, []);
+      PAGES.get(n).push({ ci, pi, s: s0, e, last: k === bounds.length - 1 });
+    });
+  }));
+  PGLIST = [...PAGES.keys()].sort((a, b) => a - b);
+  MINPG = PGLIST[0]; MAXPG = PGLIST.at(-1);
+  if (!LS.get('auto50')) { markFrequentKnown(50); LS.set('auto50', 1); }
+  setTimeout(loadTitles, 200);
+}
+const chapOf = n => { let ci = 0; BOOK.forEach((c, i) => { if (c.pg <= n) ci = i; }); return ci; };
+function pageHTML(n) {
+  const segs = PAGES.get(n) || [], ci0 = chapOf(n), trLocal = prefs.showTr ? local('tr') : {};
+  let h = `<div class="rh"><span>${esc(BOOK[ci0].title)}</span><span>${n}</span></div>`;
+  let lastCi = -1;
+  for (const g of segs) {
+    if (g.ci !== lastCi && BOOK[g.ci].pg === n && g.pi === 0 && g.s === 0) {
+      const c = BOOK[g.ci];
+      const words = c.paras.reduce((a, p) => a + P(p).t.split(/\s+/).length, 0);
+      const endPg = (BOOK[g.ci + 1]?.pg ?? MAXPG + 1) - 1;
+      const tk = TT.get(c.title);
+      h += `<h1 class="ct" data-ci="${g.ci}">${paraHTML(c.title)}</h1>${tk ? `<div class="ctk">${esc(tk)}</div>` : '<div class="ctk" hidden></div>'}<div class="meta">${c.pg}–${endPg} беттер · ${words} сөз</div>`;
+    }
+    lastCi = g.ci;
+    const t = paraT(g.ci, g.pi);
+    h += `<p class="${g.s > 0 ? 'cont' : ''}" data-ci="${g.ci}" data-p="${g.pi}">${paraHTML(t.slice(g.s, g.e), g.s)}`;
+    if (g.last) {
+      h += `<button class="pt" data-tp="${g.ci}_${g.pi}" aria-label="Абзацты қазақшаға аудару">қаз</button></p><div class="trb" id="tr${g.ci}_${g.pi}" hidden></div>`;
+    } else h += `<span class="goon" aria-hidden="true">→</span></p>`;
+  }
+  return h;
+}
+async function openPage(n, frac = 0) {
+  if (!PGLIST.length) return;
+  if (!PAGES.has(n)) n = PGLIST.find(x => x >= n) ?? MAXPG;
+  STATE.pg = n; CURPG = n; CI = chapOf(n);
+  setTimeout(() => prefetchAround(n), 300);
+  $('chapName').textContent = BOOK[CI].title;
+  $('txt').innerHTML = pageHTML(n);
+  const segs = PAGES.get(n);
+  if (prefs.showTr) { const trLocal = local('tr'); for (const g of segs) if (g.last) { const t = trLocal['p' + g.ci + '_' + g.pi]; if (t) showParaTr(g.ci + '_' + g.pi, t.kk); } }
+  const i = PGLIST.indexOf(n), prev = PGLIST[i - 1], next = PGLIST[i + 1];
+  $('pPrev').disabled = prev == null; $('pNext').disabled = next == null;
+  $('pPrev').dataset.pg = prev ?? ''; $('pNext').dataset.pg = next ?? '';
+  $('pNum').textContent = n;
+  const seen = new Set(STATE.seen); seen.add(n); STATE.seen = [...seen];
+  STATE.at = Date.now(); LS.set('state', STATE);
+  clearTimeout(saveT); saveT = setTimeout(flushState, 2000);
+  markSaved(); updateProg(); updateBmBtn();
+  $('txt').classList.remove('turn'); void $('txt').offsetWidth; $('txt').classList.add('turn');
+  restoreFrac(frac);
+  if (prefs.showTr && DB) { const trLocal = local('tr'); for (const g of segs) if (g.last && !trLocal['p' + g.ci + '_' + g.pi]) cGet('tr', 'p' + g.ci + '_' + g.pi).then(t => { if (t && STATE.pg === n) showParaTr(g.ci + '_' + g.pi, t.kk, true); }); }
+}
+const turn = d => { const i = PGLIST.indexOf(STATE.pg), n = PGLIST[i + d]; if (n == null || !$('quiz').hidden) return; if (d > 0 && maybeQuiz(n)) return; closeSheet(); openPage(n, 0); };
+const headH = () => document.querySelector('header').getBoundingClientRect().bottom;
+function restoreFrac(frac) {
+  RESTORING = true;
+  requestAnimationFrame(() => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    window.scrollTo(0, frac > 0 ? frac * max : 0);
+    RESTORING = false;
+  });
+}
+function markSaved() {
+  const forms = new Set([...VOCAB.values()].map(v => low(v.w)));
+  const unk = new Set();
+  document.querySelectorAll('#txt .w').forEach(s => {
+    const w = s.textContent, k = isKnown(w);
+    s.classList.toggle('sv', forms.has(low(w))); s.classList.toggle('uk', !k);
+    if (!k) unk.add(kkey(w));
+  });
+  const u = $('ukCount'); if (u) u.textContent = unk.size ? `білмейтін ${unk.size} сөз` : 'бәрі таныс';
+}
+let RESTORING = false, saveT = null, scrT = 0, CURPG = 0;
+function onScroll(force) {
+  if (!BOOK || TAB !== 'read' || RESTORING) return;
+  const now = Date.now(); if (!force && now - scrT < 300) return; scrT = now;
+  const max = document.documentElement.scrollHeight - innerHeight;
+  STATE.frac = max > 0 ? Math.max(0, Math.min(1, scrollY / max)) : 0; STATE.at = now;
+  LS.set('state', STATE);
+  clearTimeout(saveT); saveT = setTimeout(flushState, 2500);
+}
+function flushState() { clearTimeout(saveT); if (BOOK && STATE.at) cSet('state', 'pos', STATE, false); }
+addEventListener('scroll', () => onScroll(false), { passive: true });
+addEventListener('scrollend', () => onScroll(true));
+addEventListener('pagehide', flushState);
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushState(); });
+function updateProg() {
+  if (!BOOK || !PGLIST.length) return;
+  const pct = Math.round(100 * STATE.seen.length / PGLIST.length);
+  $('progBar').style.width = pct + '%';
+  $('pageInfo').textContent = `${CURPG}-бет / ${MAXPG}`;
+}
+
+/* ---------- bookmarks ---------- */
+let toastT;
+function toast(t) { const e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 2200); }
+const bmAt = () => [...BMS.values()].find(b => b.pg === STATE.pg);
+function updateBmBtn() { const on = !!bmAt(); $('bmBtn').classList.toggle('on', on); $('bmBtn').setAttribute('aria-label', on ? 'Бетбелгіні алып тастау' : 'Бетбелгі қою'); }
+async function toggleBm() {
+  if (!BOOK) return;
+  const ex = bmAt();
+  if (ex) { BMS.delete(ex.id); cDel('bm', ex.id); toast('Бетбелгі алынды'); }
+  else {
+    const g = PAGES.get(STATE.pg)?.[0], id = 'b' + Date.now().toString(36);
+    const snip = g ? paraT(g.ci, g.pi).slice(g.s, g.s + 80) : '';
+    const b = { id, pg: STATE.pg, title: BOOK[CI].title, snip, at: Date.now() };
+    BMS.set(id, b); cSet('bm', id, b); toast(`Бетбелгі қойылды · ${STATE.pg}-бет`);
+  }
+  updateBmBtn(); renderBms();
+}
+function renderBms() {
+  const ul = $('bmList'); ul.innerHTML = '';
+  const list = [...BMS.values()].filter(b => b.pg).sort((a, b) => a.pg - b.pg);
+  if (!list.length) { ul.append(el('li', 'none', 'Жоғарыдағы белгіні басып, бетке бетбелгі қойыңыз.')); return; }
+  for (const b of list) {
+    const li = el('li'), go = el('button'), x = el('button', 'x');
+    const h = el('b', null, b.pg + '-бет'); h.append(el('small', null, b.title));
+    go.append(h, el('span', null, b.snip));
+    go.onclick = () => { openToc(false); setTab('read', true); openPage(b.pg, 0); };
+    x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Бетбелгіні өшіру');
+    x.onclick = () => { BMS.delete(b.id); cDel('bm', b.id); renderBms(); updateBmBtn(); };
+    li.append(go, x); ul.append(li);
+  }
+}
+
+/* ---------- Claude calls ---------- */
+const BRIEF = 'Оқушы — түрік тілін базалық деңгейде білетін қазақ тілді мұғалім. Мәтін — М. Фетхуллах Гүленнің «Ruhumuzun Heykelini Dikerken» эсселер кітабы: тілі кітаби, араб-парсы түбірлі көне осман сөздері көп. Барлық түсіндірме қазақ тілінде, қысқа әрі нақты болсын.';
+/* ---------- shared dictionary: every word form is translated once, for everyone ---------- */
+let DICT = new Map(), dictT = null;
+const dk = w => low(w);
+function saveDictLocal() { clearTimeout(dictT); dictT = setTimeout(() => idbSet('dict', [...DICT.values()]), 300); }
+addEventListener('pagehide', () => { if (dictT) { clearTimeout(dictT); idbSet('dict', [...DICT.values()]); } });
+function putDict(e) {
+  const cur = DICT.get(e.k);
+  if (cur?.rich && !e.rich) return;
+  DICT.set(e.k, e); saveDictLocal();
+  cloudReady.then(() => { if (DB) DB.doc('dict/' + hash(e.k)).set(e).catch(() => {}); });
+}
+/* chapter titles: translated once, shared */
+let TT = new Map(Object.entries({
+  'Takdim': 'Алғысөз', 'Döl Yatağındaki Dünya': 'Жатырдағы әлем', 'Yeryüzü Mirasçıları': 'Жер бетінің мұрагерлері',
+  'Çizgimizi Bulma Yolunda': 'Өз жолымызды табу жолында', 'Yarınki Dünyaya Doğru': 'Ертеңгі әлемге қарай', 'Kendi Dünyamıza Doğru': 'Өз әлемімізге қарай',
+  'Ruhumuzun Heykelini İkâme Ederken': 'Рухымыздың мүсінін орнатқанда', 'Şûrâ': 'Кеңес (Шура)', 'Aksiyon ve Düşünce': 'Іс-әрекет және ой',
+  'Düşünce ve Aksiyon İnsanı': 'Ой мен іс-әрекет адамы', 'Bizim Dünyamıza Doğru': 'Біздің әлемге қарай', 'Ruh Mimarları Rabbânîler': 'Рух сәулетшілері — Раббанилер',
+  'Sorumluluk Şuuru': 'Жауапкершілік сана', 'Kargaşadan Nizama': 'Бей-берекеттен тәртіпке', 'Milletimizin Ana Davası': 'Ұлтымыздың басты мұраты',
+  'İdeal Nesiller': 'Мұрат ұрпақтар', 'Bir Yere Kadar Muayyeniyet': 'Белгілі бір шекке дейінгі айқындық', 'Hayat Felsefemiz': 'Өмір философиямыз',
+  'Ümit Nesilleri': 'Үміт ұрпақтары', 'Kendimize Yönelirken': 'Өзімізге бет бұрғанда'
+}));
+async function loadTitles() {
+  if (BOOK) renderToc(); return;
+  await cloudReady;
+  if (DB) { try { const s = await DB.doc('titles/all').get(); if (s.exists) for (const [k, v] of Object.entries(s.data().map || {})) TT.set(k, v); } catch {} }
+  const miss = BOOK ? BOOK.map(c => c.title).filter(t => !TT.has(t)) : [];
+  if (miss.length && SAMPLE) {
+    try {
+      const arr = await SAMPLE.json(`${BRIEF}
+
+Мына тарау атауларын қазақ тіліне әдеби, қысқа етіп аудар. Тек JSON массив қайтар, ретін сақта: [{"tr":"түрікше атау","kk":"қазақша атауы"}]
+
+${miss.join('\n')}`, { modelTier: 'quick' });
+      if (Array.isArray(arr)) arr.forEach((x, i) => { const t = miss.find(m => m === x?.tr) || miss[i]; if (t && x?.kk) TT.set(t, x.kk); });
+      if (DB) DB.doc('titles/all').set({ map: Object.fromEntries(TT) }).catch(() => {});
+    } catch {}
+  }
+  LS.set('titles', [...TT]);
+  document.querySelectorAll('#txt h1.ct').forEach(h => { const k = TT.get(BOOK[+h.dataset.ci].title), d = h.nextElementSibling; if (k && d?.classList.contains('ctk')) { d.textContent = k; d.hidden = false; } });
+  if (BOOK) renderToc();
+}
+const dictReady = (async () => {
+  try { const r = await fetch('dictionary.json'); const j = await r.json(); for (const [k, v] of Object.entries(j)) DICT.set(k, Object.assign({ k, w: k }, v)); } catch {}
+  await cloudReady;
+  if (DB) { try { const q = await DB.collection('dict').get(); for (const d of q.docs) { const e = d.data(); if (!e?.k) continue; const c = DICT.get(e.k); if (!c || (e.rich && !c.rich)) DICT.set(e.k, e); } saveDictLocal(); } catch {} }
+})();
+async function ensureSample() { if (!SAMPLE && self.claude?.use) { try { SAMPLE = await self.claude.use('sample'); } catch {} } return SAMPLE; }
+async function askWord(word, sent) {
+  await ensureSample();
+  const k = dk(word), hit = DICT.get(k);
+  if (hit?.rich) return hit;
+  const old = await cGet('cache', 'w2' + hash(low(word) + '|' + sent));
+  if (old) { const e = Object.assign({}, old, { k, w: word, rich: true }); putDict(e); return e; }
+  if (!SAMPLE) throw { code: 'none' };
+  const v = await SAMPLE.json(`${BRIEF}
+
+Сөз: «${word}»
+Сөйлем: «${sent}»
+
+Тек JSON қайтар, басқа ештеңе жазба:
+{"lemma":"сөздік түрі, түрікше (етістік болса -mak/-mek)","kk":"негізгі қазақша аудармасы, 1–4 сөз","ctx":"осы сөйлемдегі мағынасы қазақша, 10 сөзден аспасын","parts":[{"p":"түбір не жұрнақ, түрікше","g":"қазақша мағынасы не қызметі, мыс. -дың (ілік септік)"}],"reg":"күнделікті | кітаби | көне осман | діни термин — біреуі","modern":"көне не кітаби болса, бүгінгі қарапайым түрікше баламасы; әйтпесе бос","origin":"түрік | араб | парсы | француз | т.б.","cognate":"қазақшада туыс не ұқсас сөз болса, сол сөз; әйтпесе бос","pos":"зат есім | етістік | сын есім | үстеу | есімдік | шылау | сан есім — біреуі","tone":"жағымды | жағымсыз | бейтарап — сөздің өз мағынасының реңкі: жағымды (жақсы, игі, қуанышты, үмітті), жағымсыз (қатал, мұңды, ауыр, жаман, қорқынышты), әйтпесе бейтарап","phr":"сөйлемнен осы сөз кіретін ең қысқа мағыналы тіркес, 2–6 сөз, сөйлемдегідей түрікше жазылсын","phrKk":"сол тіркестің табиғи қазақша аудармасы"}`, { modelTier: 'quick' });
+  if (!v || !v.kk) throw { code: 'bad' };
+  const e = Object.assign({}, v, { k, w: word, rich: true });
+  putDict(e);
+  return e;
+}
+/* translate all new words of a page in a few calls, in the background */
+async function translateBatch(items) {
+  const lines = items.map(x => `${x.w} — «${x.sent.slice(0, 160)}»`).join('\n');
+  const arr = await SAMPLE.json(`${BRIEF}
+
+Төмендегі әр түрікше сөзді жанындағы сөйлемге қарап аудар. Тек JSON массив қайтар, ретін сақта:
+[{"w":"сөз дәл берілгендей","lemma":"сөздік түрі","kk":"қазақша аудармасы, 1–4 сөз","pos":"зат есім | етістік | сын есім | үстеу | есімдік | шылау | сан есім","tone":"жағымды | жағымсыз | бейтарап (жағымсыз — қатал, мұңды, ауыр, жаман мағына)","reg":"күнделікті | кітаби | көне осман | діни термин","phr":"сөйлемнен осы сөз кіретін ең қысқа мағыналы тіркес, 2–6 сөз, түрікше","phrKk":"сол тіркестің қазақша аудармасы"}]
+
+${lines}`, { modelTier: 'quick' });
+  if (!Array.isArray(arr)) return;
+  arr.forEach((x, i) => {
+    const it = items.find(t => low(t.w) === low(x?.w || '')) || items[i];
+    if (!it || !x?.kk || DICT.get(dk(it.w))) return;
+    putDict({ k: dk(it.w), w: it.w, lemma: x.lemma || '', kk: x.kk, pos: x.pos || '', tone: x.tone || '', reg: x.reg || '', phr: x.phr || '', phrKk: x.phrKk || '', rich: false });
+  });
+}
+const PF = { busy: false, queue: [] };
+async function prefetchPage(n) {
+  if (!prefs.pre || !PAGES.has(n)) return;
+  await dictReady;
+  if (!SAMPLE) return;
+  const seen = new Set(), items = [];
+  for (const c of BOOK) if (c.pg === n) for (const m of c.title.matchAll(WORD)) { const w = m[0], k = dk(w); if (!seen.has(k) && !DICT.has(k) && !isKnown(w)) { seen.add(k); items.push({ w, sent: c.title }); } }
+  for (const g of PAGES.get(n)) {
+    const t = paraT(g.ci, g.pi), seg = t.slice(g.s, g.e);
+    for (const m of seg.matchAll(WORD)) {
+      const w = m[0], k = dk(w);
+      if (seen.has(k) || DICT.has(k) || isKnown(w) || w.length < 2) continue;
+      seen.add(k); items.push({ w, sent: sentenceAt(t, g.s + m.index).s });
+    }
+  }
+  for (let i = 0; i < items.length; i += 30) {
+    try { await translateBatch(items.slice(i, i + 30)); } catch (e) { if (e?.code === 'rate_limited' || e?.code === 'not_granted') break; }
+  }
+}
+async function prefetchAround(n) {
+  if (PF.busy) { PF.queue = [n]; return; }
+  PF.busy = true;
+  try {
+    await prefetchPage(n);
+    const nx = PGLIST[PGLIST.indexOf(n) + 1]; if (nx != null && n === STATE.pg) await prefetchPage(nx);
+  } finally { PF.busy = false; const q = PF.queue.pop(); PF.queue = []; if (q != null) prefetchAround(q); }
+}
+async function askPhrase(phrase, sent) {
+  const key = 'f2' + hash(low(phrase) + '|' + sent);
+  const hit = await cGet('cache', key); if (hit) return hit;
+  if (!SAMPLE) throw { code: 'none' };
+  const v = await SAMPLE.json(`${BRIEF}
+
+Тіркес: «${phrase}»
+Сөйлем: «${sent}»
+
+Тек JSON қайтар:
+{"kk":"тіркестің табиғи қазақша аудармасы","ctx":"осы сөйлемде нені білдіретіні, 10 сөзден аспасын","parts":[{"p":"тіркестегі әр сөз (түрікше)","g":"қазақша мағынасы"}],"reg":"тіркес","modern":"көне болса, бүгінгі түрікше айтылуы; әйтпесе бос","tone":"жағымды | жағымсыз | бейтарап — тіркестің өз мағынасының реңкі: жағымды (жақсы, игі, қуанышты, үмітті), жағымсыз (қатал, мұңды, ауыр, жаман, қорқынышты), әйтпесе бейтарап"}`, { modelTier: 'quick' });
+  if (!v || !v.kk) throw { code: 'bad' };
+  await cSet('cache', key, v);
+  return v;
+}
+async function translateText(text, onText) {
+  await ensureSample();
+  if (!SAMPLE) throw { code: 'none' };
+  const r = await SAMPLE(`${BRIEF}
+
+Мына түрікше мәтінді қазақ тіліне толық, мағынасын жоғалтпай, табиғи әдеби тілмен аудар. Әр түрікше сөйлемді жеке жолға аудар, ретін сақта. Діни терминдерді қазақта қалыптасқан түрінде бер. Тек аударманы жаз — түсініктеме, тақырып, тырнақша қоспа.
+
+${text}`, { onText: ({ text }) => onText?.(text) });
+  return r.text.trim();
+}
+const errMsg = e => e?.code === 'none' ? 'Бұл сөз ішкі сөздікте жоқ. Google Translate арқылы аударып көріңіз.' : e?.code === 'rate_limited' ? 'Сұрау көп болды. Бір минуттан кейін қайталаңыз.' : e?.code === 'not_granted' ? 'Claude-қа сұрау салуға рұқсат берілмеген.' : 'Аудару сәтсіз болды. Қайта басып көріңіз.';
+
+/* ---------- paragraph translation ---------- */
+function showParaTr(i, kk, keep) {
+  const box = $('tr' + i); if (!box) return;
+  const above = keep && box.getBoundingClientRect().top < headH(), h0 = box.hidden ? 0 : box.offsetHeight;
+  box.hidden = false; box.innerHTML = '';
+  const h = el('div', 'h'); h.append(el('span', null, 'Қазақша'));
+  const x = el('button', null, 'жасыру'); x.dataset.hide = i; h.append(x); box.append(h);
+  kk.split(/\n+/).filter(Boolean).forEach(l => box.append(el('p', null, l)));
+  if (above) window.scrollBy(0, box.offsetHeight - h0);
+}
+async function paraTranslate(key) {
+  const box = $('tr' + key), [ci, pi] = key.split('_').map(Number), i = key, pg = STATE.pg;
+  if (!box.hidden) { box.hidden = true; return; }
+  const cached = await cGet('tr', 'p' + key);
+  if (cached) return showParaTr(i, cached.kk);
+  if (!SAMPLE) { openGT(paraT(ci, pi)); return; }
+  box.hidden = false; box.innerHTML = '<div class="h"><span>Аударылып жатыр…</span></div><div class="sk"></div><div class="sk" style="width:70%"></div>';
+  try {
+    const kk = await translateText(paraT(ci, pi), t => { if (STATE.pg === pg) showParaTr(i, t); });
+    await cSet('tr', 'p' + key, { kk });
+    if (STATE.pg === pg) showParaTr(i, kk);
+  } catch (e) { box.innerHTML = ''; box.append(el('div', 'err', errMsg(e))); }
+}
+
+/* ---------- known words ---------- */
+const kkey = w => low(w.split(/[’']/)[0]);
+let KNOWN = new Set(LS.get('known') || []), knownT;
+const isKnown = w => KNOWN.has(kkey(w));
+function setKnown(w, on) {
+  const k = kkey(w); if (on) KNOWN.add(k); else KNOWN.delete(k);
+  LS.set('known', [...KNOWN]);
+  clearTimeout(knownT); knownT = setTimeout(() => cSet('state', 'known', { list: [...KNOWN] }, false), 1500);
+  markSaved();
+}
+/* words looked up on each page, for the page quiz */
+let LOOKED = LS.get('looked') || {};
+function recordLooked(pg, info, d) {
+  if (info.phrase || !pg || !d?.kk) return;
+  const arr = LOOKED[pg] || (LOOKED[pg] = []);
+  if (arr.some(x => low(x.w) === low(info.form))) return;
+  arr.push({ w: info.form, kk: d.kk, sent: info.sent, d });
+  LS.set('looked', LOOKED);
+}
+
+/* ---------- frequency list ---------- */
+const ftr = k => FTR.get(k) || DICT.get(k);
+let FREQ = null, FSHOW = 60, FTR = new Map(LS.get('ftr') || []), ftrLoaded = false;
+function buildFreq() {
+  const m = new Map(); let total = 0;
+  BOOK.forEach((c, ci) => c.paras.forEach((raw, pi) => {
+    const t = P(raw).t;
+    for (const x of t.matchAll(WORD)) {
+      const k = kkey(x[0]); if (k.length < 1) continue; total++;
+      const e = m.get(k); if (e) e.n++; else m.set(k, { k, w: x[0].split(/[’']/)[0], n: 1, ci, pi, o: x.index });
+    }
+  }));
+  const list = [...m.values()].sort((a, b) => b.n - a.n);
+  list.forEach((e, i) => e.r = i + 1);
+  FREQ = { list, total };
+}
+function coverage(n) { let s = 0; for (let i = 0; i < Math.min(n, FREQ.list.length); i++) s += FREQ.list[i].n; return Math.round(100 * s / FREQ.total); }
+async function loadFtr() {
+  if (ftrLoaded) return; ftrLoaded = true;
+  const l = await cList('ftr');
+  for (const x of l) if (x?.k) FTR.set(x.k, x);
+  LS.set('ftr', [...FTR]);
+}
+async function renderFreq() {
+  if (!BOOK) { $('fList').innerHTML = '<li class="empty">Алдымен кітапты ашыңыз.</li>'; return; }
+  if (!FREQ) buildFreq();
+  const { list, total } = FREQ;
+  $('fLead').textContent = `Кітапта ${total.toLocaleString('ru')} сөз, оның ішінде ${list.length.toLocaleString('ru')} түрлі сөз тұлғасы. Ең жиі 100 сөз мәтіннің ${coverage(100)}%-ын, 500 сөз ${coverage(500)}%-ын, 1000 сөз ${coverage(1000)}%-ын құрайды.`;
+  let kn = 0; for (const e of list) if (KNOWN.has(e.k)) kn += e.n;
+  const pct = Math.round(100 * kn / total);
+  $('fKnownBar').style.width = pct + '%'; $('fKnownTxt').textContent = `Білетін сөздеріңіз: ${pct}%`;
+  const q = low($('fSearch').value.trim()), hide = $('fHide').checked;
+  const shown = list.filter(e => (!q || e.k.includes(q) || low(ftr(e.k)?.kk || '').includes(q)) && (!hide || !KNOWN.has(e.k)));
+  const ol = $('fList'); ol.innerHTML = '';
+  for (const e of shown.slice(0, FSHOW)) ol.append(freqRow(e));
+  $('fMore').hidden = shown.length <= FSHOW;
+  if (!ftrLoaded) { await loadFtr(); renderFreq(); }
+}
+function freqRow(e) {
+  const li = el('li'), tr = ftr(e.k), known = KNOWN.has(e.k);
+  li.className = known ? 'known' : '';
+  const fw = el('span', 'fw', e.w); fw.append(el('small', null, e.n + ' рет'));
+  fw.onclick = () => { const t = paraT(e.ci, e.pi); lookup({ form: e.w, sent: sentenceAt(t, e.o).s, pi: e.pi, pg: 0 }); };
+  const fk = el('span', 'fk' + (tr ? ' k-' + kind(tr) : ' none'), tr ? tr.kk : '—');
+  if (tr) fk.style.color = 'var(--kc)';
+  const kn = el('button', 'kn', 'білемін'); kn.setAttribute('aria-pressed', known);
+  kn.onclick = () => { setKnown(e.w, !KNOWN.has(e.k)); const nr = freqRow(e); li.replaceWith(nr); updateKnownBar(); };
+  const id = vocabId(e.w, false);
+  const st = el('button', 'st' + (VOCAB.has(id) ? ' on' : '')); st.innerHTML = icon(IC.star); st.setAttribute('aria-label', 'Жаттауға қосу');
+  st.onclick = async () => {
+    if (VOCAB.has(id)) { await removeVocab(id); st.classList.remove('on'); return; }
+    let t = ftr(e.k); if (!t) { st.disabled = true; try { await translateFreq([e]); t = ftr(e.k); } catch (er) { fmsg(errMsg(er)); } st.disabled = false; }
+    if (!t) return;
+    addFreqVocab(e, t); st.classList.add('on'); fk.textContent = t.kk; fk.className = 'fk k-' + kind(t); fk.style.color = 'var(--kc)';
+  };
+  li.append(el('span', 'rk', e.r), fw, fk, kn, st);
+  return li;
+}
+function markFrequentKnown(min) {
+  if (!FREQ) buildFreq();
+  let c = 0; for (const e of FREQ.list) if (e.n >= min && !KNOWN.has(e.k)) { KNOWN.add(e.k); c++; }
+  LS.set('known', [...KNOWN]); cSet('state', 'known', { list: [...KNOWN] }, false); markSaved();
+  return c;
+}
+function updateKnownBar() { let kn = 0; for (const e of FREQ.list) if (KNOWN.has(e.k)) kn += e.n; const pct = Math.round(100 * kn / FREQ.total); $('fKnownBar').style.width = pct + '%'; $('fKnownTxt').textContent = `Білетін сөздеріңіз: ${pct}%`; }
+function fmsg(t) { $('fMsg').hidden = !t; $('fMsg').textContent = t || ''; }
+function addFreqVocab(e, t) {
+  const id = vocabId(e.w, false); if (VOCAB.has(id)) return;
+  const sent = sentenceAt(paraT(e.ci, e.pi), e.o).s;
+  const v = { id, w: e.w, phrase: false, lemma: t.lemma || '', kk: t.kk, ctx: '', parts: [], reg: t.reg || '', modern: '', cognate: '', pos: t.pos || '', tone: t.tone || '', phr: '', phrKk: '', sent, ci: e.ci, added: Date.now(), box: 0, due: today() };
+  VOCAB.set(id, v); cSet('vocab', id, v); updateBadge();
+}
+async function translateFreq(items) {
+  if (!SAMPLE) throw { code: 'none' };
+  const lines = items.map(e => `${e.w} — «${sentenceAt(paraT(e.ci, e.pi), e.o).s.slice(0, 140)}»`).join('\n');
+  const arr = await SAMPLE.json(`${BRIEF}
+
+Төмендегі әр түрікше сөз тұлғасын берілген мысал сөйлемге қарап аудар. Тек JSON массив қайтар, сөздердің ретін сақта:
+[{"w":"сөз дәл берілгендей","lemma":"сөздік түрі","kk":"қазақша аудармасы, 1–3 сөз","pos":"зат есім | етістік | сын есім | үстеу | есімдік | шылау | сан есім","tone":"жағымды | жағымсыз | бейтарап","reg":"күнделікті | кітаби | көне осман | діни термин"}]
+
+${lines}`, { modelTier: 'quick' });
+  if (!Array.isArray(arr)) throw { code: 'bad' };
+  arr.forEach((x, i) => {
+    const e = items.find(it => low(it.w) === low(x?.w || '')) || items[i];
+    if (!e || !x?.kk) return;
+    const rec = { k: e.k, kk: x.kk, lemma: x.lemma || '', pos: x.pos || '', tone: x.tone || '', reg: x.reg || '' };
+    FTR.set(e.k, rec); cSet('ftr', 'q' + hash(e.k), rec, false);
+  });
+  LS.set('ftr', [...FTR]);
+}
+
+/* ---------- page quiz ---------- */
+let QZ = null;
+function quizFor(pg) {
+  const items = (LOOKED[pg] || []).filter(x => !x.done);
+  if (items.length < 2) return null;
+  const pool = [...new Set([...Object.values(LOOKED).flat().map(x => x.kk), ...[...VOCAB.values()].map(v => v.kk), ...[...FTR.values()].map(v => v.kk)])];
+  const qs = items.sort(() => Math.random() - .5).slice(0, 5).map(x => {
+    const wrong = pool.filter(k => low(k) !== low(x.kk)).sort(() => Math.random() - .5).slice(0, 3);
+    return { x, opts: [x.kk, ...wrong].sort(() => Math.random() - .5), self: wrong.length < 2 };
+  });
+  return { pg, qs, i: 0, res: [] };
+}
+function maybeQuiz(next) {
+  if (!prefs.quiz) return false;
+  const q = quizFor(STATE.pg); if (!q) return false;
+  QZ = Object.assign(q, { next }); $('quiz').hidden = false; renderQuiz(); return true;
+}
+function renderQuiz() {
+  const c = $('qc'); c.innerHTML = '';
+  const head = el('div', 'qh'); head.append(el('span', null, `${QZ.pg}-беттің тесті`));
+  const skip = el('button', 'btn', QZ.i < QZ.qs.length ? 'Өткізу' : 'Жабу'); skip.style.height = '36px'; skip.onclick = endQuiz; head.append(skip);
+  c.append(head);
+  const dots = el('div', 'qd'); QZ.qs.forEach((_, k) => dots.append(el('i', k < QZ.res.length ? (QZ.res[k] ? 'ok' : 'no') : k === QZ.i ? 'cur' : ''))); c.append(dots);
+  if (QZ.i >= QZ.qs.length) {
+    const ok = QZ.res.filter(Boolean).length;
+    c.append(el('div', 'qr', `${ok} / ${QZ.qs.length}`));
+    c.append(el('div', 'qp', ok === QZ.qs.length ? 'Керемет, барлығы дұрыс.' : 'Қате жауап берген сөздер жаттауға қосылды.'));
+    const f = el('div', 'qf'), go = el('button', 'btn pri', 'Келесі бетке'); go.onclick = endQuiz; f.append(go); c.append(f);
+    go.focus(); return;
+  }
+  const q = QZ.qs[QZ.i];
+  c.append(el('div', 'qw', q.x.w));
+  c.append(el('div', 'qp', 'қазақша аудармасы қандай?'));
+  const answer = right => {
+    QZ.res.push(right); q.x.done = true; LS.set('looked', LOOKED);
+    if (!right) { const info = { form: q.x.w, sent: q.x.sent }; const id = vocabId(q.x.w, false); if (!VOCAB.has(id)) { const d = q.x.d; const v = { id, pos: d.pos || '', tone: d.tone || '', phr: d.phr || '', phrKk: d.phrKk || '', w: info.form, phrase: false, lemma: d.lemma || '', kk: d.kk, ctx: d.ctx || '', parts: d.parts || [], reg: d.reg || '', modern: d.modern || '', cognate: d.cognate || '', sent: info.sent || '', ci: CI, added: Date.now(), box: 0, due: today() }; VOCAB.set(id, v); cSet('vocab', id, v); updateBadge(); markSaved(); } }
+    setTimeout(() => { QZ.i++; renderQuiz(); }, right ? 600 : 1300);
+  };
+  if (q.self) {
+    const box = el('div', 'qo'), show = el('button', null, 'Жауабын көру');
+    show.onclick = () => { box.innerHTML = ''; box.append(el('div', 'qp', q.x.kk)); const f = el('div', 'qf'), no = el('button', 'btn', 'Білмедім'), ok = el('button', 'btn pri', 'Білдім'); no.onclick = () => answer(false); ok.onclick = () => answer(true); f.append(no, ok); box.append(f); };
+    box.append(show); c.append(box); return;
+  }
+  const box = el('div', 'qo');
+  q.opts.forEach(o => { const b = el('button', null, o); b.onclick = () => { const right = o === q.x.kk; box.querySelectorAll('button').forEach(x => { x.disabled = true; if (x.textContent === q.x.kk) x.classList.add('ok'); }); if (!right) b.classList.add('no'); answer(right); }; box.append(b); });
+  c.append(box);
+}
+function endQuiz() { const n = QZ?.next; $('quiz').hidden = true; QZ = null; if (n != null) { closeSheet(); openPage(n, 0); } }
+
+/* ---------- meaning colours ---------- */
+function kind(d) {
+  const t = d?.tone || '', p = d?.pos || '';
+  if (/^жағымды/.test(t)) return 'pos';
+  if (/жағымсыз/.test(t)) return 'neg';
+  if (/сын есім/.test(p)) return 'adj';
+  if (/етістік/.test(p)) return 'verb';
+  return 'neu';
+}
+const KIND_LABEL = { pos: 'жағымды', neg: 'жағымсыз', adj: 'сын есім', verb: 'етістік', neu: 'бейтарап' };
+
+/* ---------- word sheet ---------- */
+let CUR = null, wordCtl = 0;
+function openSheet() { $('sheet').classList.add('open'); document.body.classList.add('so'); }
+function closeSheet() { $('sheet').classList.remove('open'); document.body.classList.remove('so'); document.querySelectorAll('.w.on').forEach(w => w.classList.remove('on')); CUR = null; }
+function vocabId(form, isPhrase) { return (isPhrase ? 'f' : 'w') + hash(low(form)); }
+function speak(text) { if (!TTS) return; TTS.speak(text, { language: 'tr' }).catch(() => {}); }
+function sentenceNode(sent, form) {
+  const d = el('div', 'snt');
+  const i = form ? low(sent).indexOf(low(form)) : -1;
+  if (i < 0) d.textContent = sent;
+  else { d.append(sent.slice(0, i)); d.append(el('mark', null, sent.slice(i, i + form.length))); d.append(sent.slice(i + form.length)); }
+  return d;
+}
+function renderSheet(info, data, state) {
+  const b = $('sheetBody'); b.innerHTML = '';
+  delete $('sheet').dataset.k;
+  const head = el('div', 'sh');
+  head.append(el('div', 'wd', info.form));
+  if (TTS) { const s = el('button', 'ib'); s.innerHTML = icon(IC.spk); s.setAttribute('aria-label', 'Тыңдау'); s.onclick = () => speak(info.form); head.append(s); }
+  const id = vocabId(info.form, info.phrase);
+  const star = el('button', 'ib' + (VOCAB.has(id) ? ' on' : '')); star.innerHTML = icon(IC.star);
+  star.setAttribute('aria-label', VOCAB.has(id) ? 'Сөздіктен алып тастау' : 'Сөздікке сақтау');
+  star.disabled = !data; star.onclick = () => toggleSave(info, data, star);
+  head.append(star);
+  const x = el('button', 'ib'); x.innerHTML = icon(IC.x); x.setAttribute('aria-label', 'Жабу'); x.onclick = closeSheet; head.append(x);
+  b.append(head);
+  if (state === 'load') { b.append(el('div', 'sk'), Object.assign(el('div', 'sk'), { style: 'width:60%' })); return; }
+  if (state === 'err') {
+    b.append(el('p', 'ctx', info.phrase ? 'Тіркесті Google Translate-те аударып көріңіз.' : 'Бұл сөз ішкі сөздікте жоқ.'));
+    const row = el('div', 'more');
+    const g1 = el('button', 'btn pri', info.phrase ? 'Тіркесті аудару' : 'Сөзді аудару'); g1.onclick = () => openGT(info.form);
+    row.append(g1);
+    if (info.sent) { const g2 = el('button', 'btn', 'Сөйлемді аудару'); g2.onclick = () => openGT(info.sent); row.append(g2); }
+    b.append(row); b.append(el('p', 'gtn', 'Google Translate жаңа бетте ашылады (интернет керек).'));
+    return;
+  }
+  const k = kind(data);
+  $('sheet').dataset.k = k;
+  b.append(el('div', 'kkx k-' + k, data.kk));
+  const lem = el('div', 'lem');
+  if (data.lemma && low(data.lemma) !== low(info.form)) lem.append(el('span', null, data.lemma));
+  if (data.reg) lem.append(el('span', 'tag' + (/көне|кітаби/.test(data.reg) ? ' old' : ''), data.reg));
+  if (data.origin && data.origin !== 'түрік') lem.append(el('span', null, data.origin + ' сөзі'));
+
+  if (data.phr && data.phrKk && (!info.sent || low(info.sent).includes(low(data.phr)))) {
+    const ph = el('div', 'phr');
+    ph.append(sentenceNode(data.phr, info.form));
+    ph.firstChild.className = 'ptr';
+    ph.append(el('div', 'pkk', data.phrKk));
+    b.append(ph);
+  } else if (data.ctx) b.append(el('div', 'ctx', data.ctx));
+  const more = el('div', 'more');
+  const mb = el('button', 'btn', prefs.det ? 'Қысқаша' : 'Толығырақ');
+  more.append(mb);
+  if (!info.phrase) {
+    const kb = el('button', 'btn');
+    const upd = () => { const on = isKnown(info.form); kb.textContent = on ? '✓ Білемін' : 'Білемін'; kb.style.color = on ? 'var(--pos)' : ''; kb.style.borderColor = on ? 'var(--pos)' : ''; };
+    kb.onclick = () => { setKnown(info.form, !isKnown(info.form)); upd(); };
+    upd(); more.append(kb);
+  }
+  if (info.saved) { const del = el('button', 'btn'); del.innerHTML = icon(IC.trash) + 'Өшіру'; del.onclick = async () => { await removeVocab(info.saved); closeSheet(); renderVocab(); }; more.append(del); }
+  b.append(more);
+  const det = el('div', 'det'); det.hidden = !prefs.det;
+  const enrich = async () => {
+    if (info.phrase || data.rich !== false || info.enriching) return;
+    info.enriching = true; det.prepend(el('div', 'sk'));
+    try { const r = await askWord(info.form, info.sent); if (CUR === info) { info.data = r; renderSheet(info, r); } } catch (e) { det.firstChild?.remove(); det.prepend(el('p', 'err', errMsg(e))); }
+  };
+  mb.onclick = () => { prefs.det = !prefs.det; savePrefs(); det.hidden = !prefs.det; mb.textContent = prefs.det ? 'Қысқаша' : 'Толығырақ'; if (prefs.det) enrich(); };
+  if (prefs.det) setTimeout(enrich);
+  if (data.parts?.length > 1 || (data.parts?.length && !info.phrase)) {
+    const blk = el('div', 'blk'); blk.append(el('h4', null, info.phrase ? 'Сөзбе-сөз' : 'Құрамы'));
+    const ps = el('div', 'parts');
+    data.parts.forEach(p => { const s = el('span'); s.append(el('b', null, p.p)); s.append(p.g); ps.append(s); });
+    blk.append(ps); det.append(blk);
+  }
+  if (data.phr && data.ctx) { const blk = el('div', 'blk'); blk.append(el('h4', null, 'Мағынасы'), el('div', null, data.ctx)); det.prepend(blk); }
+  if (data.modern) { const blk = el('div', 'blk'); blk.append(el('h4', null, 'Бүгінгі түрікшеде'), el('div', null, data.modern)); det.append(blk); }
+  if (data.cognate) { const blk = el('div', 'blk'); blk.append(el('h4', null, 'Қазақшадағы туысы'), el('div', null, data.cognate)); det.append(blk); }
+  if (info.sent) {
+    const blk = el('div', 'blk'); blk.append(el('h4', null, 'Сөйлем'));
+    blk.append(sentenceNode(info.sent, info.form));
+    const out = el('div', 'sntr');
+    const bt = el('div', 'sbtns');
+    const tb = el('button', 'btn', 'Сөйлемді аудару');
+    tb.onclick = async () => {
+      if (!SAMPLE) { openGT(info.sent); return; }
+      tb.disabled = true; out.textContent = 'Аударылып жатыр…';
+      const key = 's' + hash(info.sent);
+      const c = await cGet('tr', key);
+      if (c) { out.textContent = c.kk; return; }
+      try { const kk = await translateText(info.sent, t => out.textContent = t); out.textContent = kk; cSet('tr', key, { kk }); }
+      catch (e) { out.textContent = errMsg(e); tb.disabled = false; }
+    };
+    bt.append(tb);
+    if (TTS) { const sp = el('button', 'btn', 'Тыңдау'); sp.onclick = () => speak(info.sent); bt.append(sp); }
+    blk.append(bt, out); det.append(blk);
+  }
+  if (lem.childNodes.length) { const blk = el('div', 'blk'); blk.append(el('h4', null, 'Сөздікте'), lem); det.prepend(blk); }
+  b.append(det);
+}
+async function lookup(info) {
+  const my = ++wordCtl; CUR = info;
+  const hit = !info.phrase && DICT.get(dk(info.form));
+  if (hit) { info.data = hit; renderSheet(info, hit); openSheet(); if (TAB === 'read' && info.pg !== 0) recordLooked(STATE.pg, info, hit); return; }
+  if (!SAMPLE) { await dictReady; const h2 = !info.phrase && DICT.get(dk(info.form)); if (h2) { info.data = h2; renderSheet(info, h2); openSheet(); recordLooked(STATE.pg, info, h2); return; } info.err = 'miss'; renderSheet(info, null, 'err'); openSheet(); return; }
+  renderSheet(info, null, 'load'); openSheet();
+  try {
+    const d = info.phrase ? await askPhrase(info.form, info.sent) : await askWord(info.form, info.sent);
+    if (TAB === 'read' && info.pg !== 0) recordLooked(STATE.pg, info, d);
+    if (my === wordCtl) { info.data = d; renderSheet(info, d); }
+  } catch (e) { if (my === wordCtl) { info.err = errMsg(e); renderSheet(info, null, 'err'); } }
+}
+async function toggleSave(info, data, star) {
+  const id = vocabId(info.form, info.phrase);
+  if (VOCAB.has(id)) { await removeVocab(id); star.classList.remove('on'); }
+  else {
+    const v = { id, pos: data.pos || '', tone: data.tone || '', phr: data.phr || '', phrKk: data.phrKk || '', w: info.form, phrase: !!info.phrase, lemma: data.lemma || '', kk: data.kk, ctx: data.ctx || '', parts: data.parts || [], reg: data.reg || (info.phrase ? 'тіркес' : ''), modern: data.modern || '', cognate: data.cognate || '', sent: info.sent || '', ci: CI, added: Date.now(), box: 0, due: today() };
+    VOCAB.set(id, v); star.classList.add('on'); cSet('vocab', id, v);
+  }
+  markSaved(); updateBadge();
+}
+async function removeVocab(id) { VOCAB.delete(id); await cDel('vocab', id); markSaved(); updateBadge(); }
+
+/* ---------- vocabulary page ---------- */
+const due = () => [...VOCAB.values()].filter(v => v.due <= today());
+function updateBadge() { const n = due().length; $('dueBadge').hidden = !n; $('dueBadge').textContent = n; }
+function renderVocab() {
+  const all = [...VOCAB.values()].sort((a, b) => b.added - a.added);
+  $('sTotal').textContent = all.length; $('sDue').textContent = due().length; $('sKnown').textContent = all.filter(v => v.box >= 5).length;
+  const q = low($('vSearch').value.trim()), f = $('vFilter').value;
+  const list = all.filter(v => (!q || low(v.w + ' ' + v.lemma + ' ' + v.kk).includes(q)) && (!f || v.reg === f));
+  const ul = $('vList'); ul.innerHTML = '';
+  if (!all.length) { ul.innerHTML = '<li class="empty">Әзірге бос. Оқып отырып сөзді басыңыз да, жұлдызшаны басып сақтаңыз.</li>'; return; }
+  if (!list.length) { ul.innerHTML = '<li class="empty">Ештеңе табылмады.</li>'; return; }
+  for (const v of list) {
+    const li = el('li'), bt = el('button');
+    const tw = el('span', 'tw', v.w); if (v.lemma && low(v.lemma) !== low(v.w)) tw.append(el('small', null, v.lemma));
+    const dots = el('span', 'dots'); dots.setAttribute('aria-label', `Деңгей ${Math.min(v.box, 5)}/5`);
+    for (let k = 0; k < 5; k++) dots.append(el('i', k < v.box ? 'f' : ''));
+    bt.append(tw, el('span', 'kk k-' + kind(v), v.kk), dots);
+    bt.onclick = () => { const info = { form: v.w, sent: v.sent, phrase: v.phrase, saved: v.id }; renderSheet(info, v); openSheet(); };
+    li.append(bt); ul.append(li);
+  }
+}
+
+/* ---------- flashcards (Leitner) ---------- */
+const GAP = [0, 1, 2, 4, 8, 16, 32];
+let QUEUE = [], SHOWN = false, DONE = 0;
+function startLearn() { QUEUE = due().sort(() => Math.random() - .5); DONE = 0; SHOWN = false; renderCard(); }
+function renderCard() {
+  const box = $('lCard'); box.innerHTML = '';
+  $('lInfo').textContent = QUEUE.length ? `Қалды: ${QUEUE.length}` + (DONE ? ` · бүгін қайталанды: ${DONE}` : '') : '';
+  if (!VOCAB.size) { box.append(el('div', 'empty', 'Жаттау үшін алдымен оқып отырып сөз сақтаңыз.')); return; }
+  if (!QUEUE.length) {
+    const c = el('div', 'card'); c.append(el('div', 'cw', 'Бүгінге бітті'));
+    const next = [...VOCAB.values()].map(v => v.due).sort()[0];
+    c.append(el('div', 'cl', DONE ? `${DONE} сөз қайталанды. Келесі сөздер кестесі бойынша келеді.` : 'Бүгін қайталайтын сөз жоқ.'));
+    if (next) { const s = String(next); c.append(el('div', 'cl', `Келесі қайталау: ${s.slice(6)}.${s.slice(4, 6)}`)); }
+    box.append(c); return;
+  }
+  const v = QUEUE[0], rev = $('rev').checked;
+  const c = el('div', 'card');
+  if (rev) { c.append(el('div', 'cw', v.kk)); c.append(el('div', 'cl', 'түрікше қалай?')); }
+  else { c.append(el('div', 'cw', v.w)); if (v.sent) { const s = sentenceNode(v.sent, v.w); s.className = 'cs'; c.append(s); } }
+  if (SHOWN) {
+    const a = el('div', 'ans');
+    if (rev) { a.append(el('div', 'k', v.w)); if (v.sent) { const s = sentenceNode(v.sent, v.w); s.className = 'cs'; a.append(s); } }
+    else { a.append(el('div', 'k k-' + kind(v), v.kk)); if (v.phr && v.phrKk) a.append(el('div', 'c', v.phr + ' — ' + v.phrKk)); else if (v.ctx) a.append(el('div', 'c', v.ctx)); }
+    if (v.parts?.length) { const ch = el('div', 'chips'); v.parts.forEach(p => { const s = el('span'); s.append(el('b', null, p.p), ' ' + p.g); ch.append(s); }); a.append(ch); }
+    if (v.modern) a.append(el('div', 'cl', 'Бүгін: ' + v.modern));
+    c.append(a);
+    const acts = el('div', 'acts');
+    const no = el('button', 'btn no', 'Білмедім'), ok = el('button', 'btn pri', 'Білдім');
+    no.onclick = () => grade(false); ok.onclick = () => grade(true);
+    acts.append(no, ok); c.append(acts);
+  } else {
+    const acts = el('div', 'acts'); const sh = el('button', 'btn pri', 'Жауабын көру'); sh.onclick = () => { SHOWN = true; renderCard(); if (!rev) speak(v.w); };
+    acts.append(sh); c.append(acts);
+  }
+  box.append(c);
+}
+function grade(ok) {
+  const v = QUEUE.shift();
+  if (ok) { v.box = Math.min(v.box + 1, 6); v.due = addDays(GAP[v.box]); DONE++; }
+  else { v.box = 0; v.due = today(); QUEUE.splice(Math.min(3, QUEUE.length), 0, v); }
+  cSet('vocab', v.id, v); SHOWN = false; renderCard(); updateBadge();
+}
+
+/* ---------- import ---------- */
+// legacy build first: it also runs on older iPhone/iPad Safari
+const CDNS = ['vendor/pdfjs/', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/legacy/build/', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'];
+async function loadPdfJs() {
+  let last;
+  for (const base of CDNS) {
+    try {
+      await loadScript(base + 'pdf.worker.min.js'); await loadScript(base + 'pdf.min.js');
+      if (self.pdfjsLib) { pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; return; }
+    } catch (e) { last = e; }
+  }
+  throw new Error('lib: ' + (last?.message || 'жүктелмеді'));
+}
+const readFile = f => f.arrayBuffer ? f.arrayBuffer() : new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsArrayBuffer(f); });
+const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.append(s); });
+async function importPDF(file) {
+  $('ldg').hidden = false; $('ldgErr').textContent = ''; $('ldgTxt').textContent = 'Кітапхана жүктелуде…'; $('ldgBar').style.width = '3%';
+  try {
+    if (!self.pdfjsLib) await loadPdfJs();
+    const data = new Uint8Array(await readFile(file));
+    const ch = await parseBookPDF(pdfjsLib, data, (p, n) => { $('ldgTxt').textContent = `Беттер оқылып жатыр: ${p} / ${n}`; $('ldgBar').style.width = (100 * p / n) + '%'; });
+    if (!ch.length) throw new Error('empty');
+    if (ch.length < 10 || !/Takdim/i.test(ch[0].title)) throw new Error('other');
+    $('ldgTxt').textContent = 'Сақталып жатыр…';
+    await saveBook(ch);
+    BOOK = ch; FREQ = null; buildPages(); $('ldg').hidden = true;
+    if (!STATE.pg) STATE.pg = MINPG;
+    setTab('read', true); openPage(STATE.pg, STATE.frac);
+  } catch (e) {
+    $('ldgTxt').textContent = e?.message === 'other' ? 'Бұл басқа кітап сияқты. «Ruhumuzun Heykelini Dikerken» кітабының PDF файлын таңдаңыз.' : 'Бұл файлдан мәтін алу мүмкін болмады. Кітаптың PDF файлын қайта таңдап көріңіз.'; $('ldgBar').style.width = '0';
+    $('ldgErr').textContent = e?.message && e.message !== 'other' ? 'Қате: ' + String(e.message).slice(0, 160) + (file?.name ? ' · ' + file.name + ' · ' + Math.round((file.size || 0) / 1024) + ' КБ' : '') : '';
+  }
+}
+
+/* ---------- events ---------- */
+document.querySelector('.tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (TAB === 'read') onScroll(true); setTab(b.dataset.tab); };
+$('pPrev').onclick = () => turn(-1); $('pNext').onclick = () => turn(1);
+let tx = null, ty = 0;
+$('readView').addEventListener('touchstart', e => { if (e.touches.length === 1) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; } }, { passive: true });
+$('readView').addEventListener('touchend', e => {
+  if (tx == null) return; const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty; tx = null;
+  if (Math.abs(dx) > 70 && Math.abs(dy) < 45 && !getSelection().toString()) turn(dx < 0 ? 1 : -1);
+}, { passive: true });
+$('bmBtn').onclick = toggleBm;
+const seg = f => { $('segMine').setAttribute('aria-selected', !f); $('segFreq').setAttribute('aria-selected', f); $('mineBox').hidden = f; $('freqBox').hidden = !f; if (f) renderFreq(); else renderVocab(); };
+$('segMine').onclick = () => seg(false); $('segFreq').onclick = () => seg(true);
+$('fSearch').oninput = () => { FSHOW = 60; renderFreq(); }; $('fHide').onchange = () => { FSHOW = 60; renderFreq(); };
+$('fMore').onclick = () => { FSHOW += 100; renderFreq(); };
+const nextBatch = n => FREQ.list.filter(e => !KNOWN.has(e.k)).filter(e => !ftr(e.k)).slice(0, n);
+$('fTr').onclick = async () => {
+  if (!FREQ) return; const items = nextBatch(25); if (!items.length) return fmsg('Барлық сөз аударылған.');
+  $('fTr').disabled = true; fmsg('Аударылып жатыр…');
+  try { await translateFreq(items); fmsg(''); renderFreq(); } catch (e) { fmsg(errMsg(e)); }
+  $('fTr').disabled = false;
+};
+$('fAdd').onclick = async () => {
+  if (!FREQ) return;
+  const items = FREQ.list.filter(e => !KNOWN.has(e.k) && !VOCAB.has(vocabId(e.w, false))).slice(0, 20);
+  if (!items.length) return fmsg('Қосатын сөз қалмады.');
+  $('fAdd').disabled = true;
+  try {
+    const miss = SAMPLE ? items.filter(e => !FTR.has(e.k) && !DICT.has(e.k)) : [];
+    if (miss.length) { fmsg('Аударылып жатыр…'); await translateFreq(miss); }
+    let n = 0; for (const e of items) { const t = ftr(e.k); if (t) { addFreqVocab(e, t); n++; } }
+    fmsg(`${n} сөз жаттауға қосылды. «Жаттау» бөлімінен қайталаңыз.`); renderFreq();
+  } catch (e) { fmsg(errMsg(e)); }
+  $('fAdd').disabled = false;
+};
+$('fBulk').onsubmit = e => { e.preventDefault(); const m = parseInt($('fMin').value, 10); if (!m || m < 2 || !BOOK) return; const c = markFrequentKnown(m); fmsg(`${m} реттен көп кездесетін ${c} сөз «білемін» деп белгіленді.`); FSHOW = 60; renderFreq(); };
+$('markUnk').onchange = e => { prefs.unk = e.target.checked; savePrefs(); applyPrefs(); };
+$('bkOut').onclick = () => {
+  const keys = ['state', 'known', 'looked', 'prefs', 'col:vocab', 'col:bm', 'col:tr', 'auto50'];
+  const data = { app: 'read-app', v: 1, at: new Date().toISOString(), ls: Object.fromEntries(keys.map(k => [k, LS.get(k)])) };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'read-app-koshirme.json'; document.body.append(a); a.click(); a.remove();
+  $('bkMsg').textContent = 'Көшірме файлы сақталды: read-app-koshirme.json';
+};
+$('bkIn').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (d?.app !== 'read-app' || !d.ls) throw 0;
+    for (const [k, v] of Object.entries(d.ls)) if (v != null) LS.set(k, v);
+    $('bkMsg').textContent = 'Көшірме ашылды. Қосымша қайта жүктелуде…'; setTimeout(() => location.reload(), 700);
+  } catch { $('bkMsg').textContent = 'Бұл Read App көшірмесі емес сияқты.'; }
+};
+$('quizOn').onchange = e => { prefs.quiz = e.target.checked; savePrefs(); };
+$('preOn').onchange = e => { prefs.pre = e.target.checked; savePrefs(); if (prefs.pre && BOOK) prefetchAround(STATE.pg); };
+$('gotoForm').onsubmit = e => { e.preventDefault(); const n = parseInt($('gotoIn').value, 10); if (!BOOK || !n) return; openToc(false); setTab('read', true); openPage(Math.max(MINPG, Math.min(MAXPG, n)), 0); };
+
+$('txt').addEventListener('click', e => {
+  const tp = e.target.closest('[data-tp]'); if (tp) return paraTranslate(tp.dataset.tp);
+  const hd = e.target.closest('[data-hide]'); if (hd) { $('tr' + hd.dataset.hide).hidden = true; return; }
+  const w = e.target.closest('.w'); if (!w) return;
+  if (getSelection().toString().trim().length > 1 && getSelection().toString().trim() !== w.textContent) return;
+  document.querySelectorAll('.w.on').forEach(x => x.classList.remove('on')); w.classList.add('on');
+  const h1 = w.closest('h1.ct');
+  if (h1) { const title = BOOK[+h1.dataset.ci].title; lookup({ form: w.textContent, sent: title }); return; }
+  const p = w.closest('p'), t = paraT(+p.dataset.ci, +p.dataset.p);
+  lookup({ form: w.textContent, sent: sentenceAt(t, +w.dataset.o).s, pi: +p.dataset.p });
+});
+let selInfo = null;
+document.addEventListener('selectionchange', () => {
+  const s = getSelection(), t = s.toString().replace(/\s+/g, ' ').trim();
+  if (!s.rangeCount || t.length < 3 || !t.includes(' ') || t.length > 220 || !$('txt').contains(s.anchorNode)) { $('selBtn').hidden = true; return; }
+  const r = s.getRangeAt(0).getBoundingClientRect();
+  const p = (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement).closest('p');
+  if (!p) return;
+  const para = paraT(+p.dataset.ci, +p.dataset.p), at = para.indexOf(t);
+  selInfo = { form: t, phrase: true, sent: at >= 0 ? sentenceAt(para, at).s : t };
+  const b = $('selBtn'); b.hidden = false;
+  b.style.top = (r.bottom + scrollY + 10) + 'px';
+  b.style.left = Math.max(8, Math.min(innerWidth - 190, r.left + r.width / 2 - 85)) + 'px';
+});
+$('selBtn').onclick = () => { $('selBtn').hidden = true; if (selInfo && !SAMPLE) { const t = selInfo.form; getSelection().removeAllRanges(); openGT(t); return; } if (selInfo) { const i = selInfo; getSelection().removeAllRanges(); lookup(i); } };
+
+const openToc = o => { $('drawer').classList.toggle('open', o); $('scrim').hidden = !o; if (o && BOOK) renderToc(); };
+$('tocBtn').onclick = () => { if (BOOK) openToc(true); };
+$('scrim').onclick = () => openToc(false);
+$('tocList').onclick = e => { const b = e.target.closest('[data-ci]'); if (!b) return; openToc(false); setTab('read', true); openPage(BOOK[+b.dataset.ci].pg, 0); };
+$('setBtn').onclick = e => { e.stopPropagation(); $('setPop').hidden = !$('setPop').hidden; };
+document.addEventListener('click', e => { if (!$('setPop').hidden && !$('setPop').contains(e.target) && e.target !== $('setBtn')) $('setPop').hidden = true; });
+document.querySelector('.themes').onclick = e => { const b = e.target.closest('[data-rt]'); if (b) { prefs.rt = b.dataset.rt; savePrefs(); applyPrefs(); } };
+$('fsRange').oninput = e => { prefs.fs = +e.target.value; savePrefs(); applyPrefs(); };
+$('markSaved').onchange = e => { prefs.mark = e.target.checked; savePrefs(); applyPrefs(); };
+$('showTr').onchange = e => { prefs.showTr = e.target.checked; savePrefs(); if (BOOK) openPage(STATE.pg, STATE.frac); };
+$('reloadBook').onclick = () => { $('setPop').hidden = true; BOOK = null; setTab('read'); };
+$('vSearch').oninput = renderVocab; $('vFilter').onchange = renderVocab;
+$('rev').onchange = () => { SHOWN = false; renderCard(); };
+$('copyTsv').onclick = async () => {
+  const rows = [...VOCAB.values()].map(v => [v.w, [v.kk, v.ctx, (v.parts || []).map(p => p.p + ' = ' + p.g).join('; ')].filter(Boolean).join(' — '), v.sent].map(x => String(x).replace(/[\t\n]/g, ' ')).join('\t'));
+  try { await navigator.clipboard.writeText(rows.join('\n')); $('copyTsv').lastChild.textContent = 'Көшірілді'; } catch { $('copyTsv').lastChild.textContent = 'Көшіру болмады'; }
+  setTimeout(() => $('copyTsv').lastChild.textContent = 'Anki үшін көшіру', 2000);
+};
+$('fileIn').onchange = e => { const f = e.target.files[0]; if (f) importPDF(f); };
+const drop = $('drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) importPDF(f); };
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('quiz').hidden) { endQuiz(); return; }
+  if (e.key === 'Escape') { closeSheet(); openToc(false); $('setPop').hidden = true; }
+  if (TAB === 'read' && BOOK && !e.target.closest('input,textarea') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) turn(e.key === 'ArrowRight' ? 1 : -1);
+  if (TAB === 'learn' && QUEUE.length && !e.target.closest('input')) {
+    if (e.key === ' ' && !SHOWN) { e.preventDefault(); SHOWN = true; renderCard(); }
+    else if (SHOWN && (e.key === '1' || e.key === 'ArrowLeft')) grade(false);
+    else if (SHOWN && (e.key === '2' || e.key === 'ArrowRight')) grade(true);
+  }
+});
+addEventListener('claude:export', e => e.detail.setRows('#vList', [...VOCAB.values()].map(v => ({ 'Түрікше': v.w, 'Сөздік түрі': v.lemma, 'Қазақша': v.kk, 'Мағынасы': v.ctx, 'Сөйлем': v.sent }))));
+
+/* ---------- boot ---------- */
+const hasPages = b => !!(b && b[0]?.pg && typeof b[0].paras[0] === 'object');
+function startReading() {
+  if (!hasPages(BOOK)) { BOOK = null; setTab('read'); $('oldNote').hidden = false; return; }
+  buildPages();
+  if (!STATE.pg && STATE.ci != null && BOOK[STATE.ci]) STATE.pg = P(BOOK[STATE.ci].paras[STATE.pi || 0] || '').pg || BOOK[STATE.ci].pg;
+  if (!STATE.pg) STATE.pg = MINPG;
+  if (!Array.isArray(STATE.seen)) STATE.seen = [];
+  setTab('read', true); openPage(STATE.pg, STATE.frac);
+}
+(async () => {
+  try { navigator.storage?.persist?.(); } catch {}
+  applyPrefs();
+  STATE = Object.assign(STATE, LS.get('state') || {});
+  for (const v of Object.values(local('vocab'))) VOCAB.set(v.id, v);
+  for (const b of Object.values(local('bm'))) BMS.set(b.id, b);
+  BOOK = await loadBook();
+  if (BOOK) startReading(); else setTab('read');
+  updateBadge();
+  await cloudReady;
+  if (DB) {
+    const [list, bms, pos, kn] = await Promise.all([cList('vocab'), cList('bm'), cGet('state', 'pos'), cGet('state', 'known')]);
+    if (kn?.list) { KNOWN = new Set([...KNOWN, ...kn.list]); LS.set('known', [...KNOWN]); }
+    if (list.length) { VOCAB = new Map(list.map(v => [v.id, v])); LS.set('col:vocab', Object.fromEntries(VOCAB)); }
+    if (bms.length) { BMS = new Map(bms.map(b => [b.id, b])); LS.set('col:bm', Object.fromEntries(BMS)); }
+    const fresh = !BOOK;
+    if (fresh) BOOK = await loadBook();
+    if (pos?.seen) STATE.seen = [...new Set([...(STATE.seen || []), ...pos.seen])];
+    const newer = pos && pos.pg && (pos.at || 0) > (STATE.at || 0);
+    if (newer) { STATE.pg = pos.pg; STATE.frac = pos.frac || 0; STATE.at = pos.at; LS.set('state', STATE); }
+    if (BOOK && (fresh || newer)) startReading();
+    markSaved(); updateBadge(); updateProg(); updateBmBtn(); renderBms(); if (TAB === 'vocab') renderVocab();
+  }
+})();
+}
+</script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+</body>
+</html>
